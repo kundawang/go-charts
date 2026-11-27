@@ -21,7 +21,7 @@ Screenshot of common charts, the left part is light theme, the right part is gra
 
 ## Chart Type
 
-These chart types are supported: `line`, `bar`, `horizontal bar`, `pie`, `radar` or `funnel` and `table`.
+These chart types are supported: `line`, `bar`, `horizontal bar`, `pie`, `radar`, `funnel`, `hexbin` and `table`.
 
 ## Example
 
@@ -377,6 +377,58 @@ func main() {
 	// snip...
 }
 ```
+
+### Hexbin Chart
+
+The hexbin chart aggregates thousands of two dimensional sampling points onto
+a hexagonal grid. Points mapped to the same hex are counted, the fill color
+varies with the count, and a checkable color scale legend is rendered.
+
+```go
+package main
+
+import (
+	"github.com/vicanso/go-charts/v2"
+)
+
+func main() {
+	points := []charts.HexPoint{
+		{X: 1, Y: 1},
+		{X: 1, Y: 1},
+		{X: 8, Y: 8},
+		{X: 4, Y: 5},
+	}
+	p, err := charts.HexBinRender(
+		points,
+		charts.HexBinWidthOptionFunc(900),
+		charts.HexBinHeightOptionFunc(600),
+		// the side length of each hexagon in pixels
+		charts.HexRadiusOptionFunc(18),
+		// a custom sequential color scale is optional
+		charts.HexColorScaleOptionFunc([]charts.Color{
+			charts.Color{R: 49, G: 54, B: 149, A: 255},
+			charts.Color{R: 165, G: 0, B: 38, A: 255},
+		}),
+		charts.HexBinTitleOptionFunc(charts.TitleOption{
+			Text: "Hexbin Density",
+		}),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	buf, err := p.Bytes()
+	if err != nil {
+		panic(err)
+	}
+	// snip...
+}
+```
+
+`NewHexPoints` converts a `[][2]float64` slice to `[]HexPoint`. Non-finite
+values (`NaN`/`Inf`) and empty input are handled safely, negative coordinates
+and points outside the data range are clamped, and `HexLegendCountOptionFunc`
+configures the segment count of the color legend.
 
 ### Table
 

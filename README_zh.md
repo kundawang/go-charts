@@ -18,7 +18,7 @@
 
 ## 支持图表类型
 
-支持以下的图表类型：`line`, `bar`,  `horizontal bar`, `pie`, `radar`, `funnel` 以及 `table`
+支持以下的图表类型：`line`, `bar`,  `horizontal bar`, `pie`, `radar`, `funnel`, `hexbin` 以及 `table`
 
 
 ## 示例
@@ -377,6 +377,53 @@ func main() {
 }
 ```
 
+### Hexbin Chart
+
+六边形密度图将大量二维采样点聚合到同一六角网格中，落入同一个六边形的点按数量计数，填充颜色随计数变化，并渲染可核对的色阶图例。
+
+```go
+package main
+
+import (
+	"github.com/vicanso/go-charts/v2"
+)
+
+func main() {
+	points := []charts.HexPoint{
+		{X: 1, Y: 1},
+		{X: 1, Y: 1},
+		{X: 8, Y: 8},
+		{X: 4, Y: 5},
+	}
+	p, err := charts.HexBinRender(
+		points,
+		charts.HexBinWidthOptionFunc(900),
+		charts.HexBinHeightOptionFunc(600),
+		// 每个六边形的边长（像素）
+		charts.HexRadiusOptionFunc(18),
+		// 可选的自定义顺序色阶
+		charts.HexColorScaleOptionFunc([]charts.Color{
+			charts.Color{R: 49, G: 54, B: 149, A: 255},
+			charts.Color{R: 165, G: 0, B: 38, A: 255},
+		}),
+		charts.HexBinTitleOptionFunc(charts.TitleOption{
+			Text: "Hexbin Density",
+		}),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	buf, err := p.Bytes()
+	if err != nil {
+		panic(err)
+	}
+	// snip...
+}
+```
+
+`NewHexPoints` 可将 `[][2]float64` 转换为 `[]HexPoint`。非有限值（`NaN`/`Inf`）与空输入都会被安全处理，负坐标和超出数据范围的点会被裁剪，`HexLegendCountOptionFunc` 可配置色阶图例的分段数量。
+
 ### Table
 
 ```go
@@ -477,6 +524,7 @@ func main() {
 - `PieRender`: 饼图表，第一个参数为浮点数数组，对应各占比，支持不定长的OptionFunc参数，用于指定其它的属性
 - `RadarRender`: 雷达图，第一个参数为二维浮点数，对应雷达图中的各值，支持不定长的OptionFunc参数，用于指定其它的属性
 - `FunnelRender`: 漏斗图，第一个参数为浮点数数组，对应各占比，支持不定长的OptionFunc参数，用于指定其它的属性
+- `HexBinRender`: 六边形密度图，第一个参数为 `[]HexPoint` 二维采样点，按六角网格聚合计数，支持不定长的HexBinOptionFunc参数，用于指定六边形边长、色阶等属性
 - `PNGTypeOption`: 指定输出PNG
 - `FontFamilyOptionFunc`: 指定使用的字体
 - `ThemeOptionFunc`: 指定使用的主题类型

@@ -46,6 +46,8 @@ const (
 	ChartTypeFunnel = "funnel"
 	// horizontal bar
 	ChartTypeHorizontalBar = "horizontalBar"
+	// hexbin density chart
+	ChartTypeHexBin = "hexbin"
 )
 
 const (
