@@ -65,9 +65,15 @@ type BarChartOption struct {
 	BarWidth int
 	// Margin of bar
 	BarMargin int
+	// Stack the series of the same category into one bar,
+	// positive values are accumulated upwards and negative values downwards from the zero line
+	Stack bool
 }
 
 func (b *barChart) render(result *defaultRenderResult, seriesList SeriesList) (Box, error) {
+	if b.opt.Stack {
+		return b.stackRender(result, seriesList)
+	}
 	p := b.p
 	opt := b.opt
 	seriesPainter := result.seriesPainter
@@ -233,10 +239,207 @@ func (b *barChart) render(result *defaultRenderResult, seriesList SeriesList) (B
 	return p.box, nil
 }
 
+// stackRender renders the series of the same category stacked into one bar,
+// positive values are accumulated upwards and negative values downwards from the zero line
+func (b *barChart) stackRender(result *defaultRenderResult, seriesList SeriesList) (Box, error) {
+	p := b.p
+	opt := b.opt
+	seriesPainter := result.seriesPainter
+
+	xRange := NewRange(AxisRangeOption{
+		Painter:     b.p,
+		DivideCount: len(opt.XAxis.Data),
+		Size:        seriesPainter.Width(),
+	})
+	x0, x1 := xRange.GetRange(0)
+	width := int(x1 - x0)
+	// 堆叠模式下每个分类只有一根柱，因此只有两侧的margin
+	margin := 10
+	if width < 20 {
+		margin = 2
+	} else if width < 50 {
+		margin = 5
+	}
+	barWidth := width - 2*margin
+	if opt.BarWidth > 0 && opt.BarWidth < barWidth {
+		barWidth = opt.BarWidth
+		// 重新计算margin
+		margin = (width - barWidth) / 2
+	}
+	if barWidth < 1 {
+		barWidth = 1
+	}
+	barMaxHeight := seriesPainter.Height()
+	theme := opt.Theme
+	seriesNames := seriesList.Names()
+
+	// y轴范围同时包含正、负值时，绘制零线
+	for _, yRange := range result.axisRanges {
+		if yRange.min < 0 && yRange.max > 0 {
+			zeroY := barMaxHeight - yRange.getHeight(0)
+			seriesPainter.OverrideDrawingStyle(Style{
+				StrokeColor: theme.GetAxisStrokeColor(),
+				StrokeWidth: 1,
+			}).LineStroke([]Point{
+				{X: 0, Y: zeroY},
+				{X: seriesPainter.Width(), Y: zeroY},
+			})
+		}
+	}
+
+	markPointPainter := NewMarkPointPainter(seriesPainter)
+	markLinePainter := NewMarkLinePainter(seriesPainter)
+	rendererList := []Renderer{
+		markPointPainter,
+		markLinePainter,
+	}
+	divideValues := xRange.AutoDivide()
+	// 同一分类的正、负值分别累计（按轴区分）
+	type stackKey struct {
+		axis     int
+		category int
+	}
+	positiveSums := map[stackKey]float64{}
+	negativeSums := map[stackKey]float64{}
+
+	for index := range seriesList {
+		series := seriesList[index]
+		yRange := result.axisRanges[series.AxisIndex]
+		seriesColor := theme.GetSeriesColor(series.index)
+
+		points := make([]Point, len(series.Data))
+		var labelPainter *SeriesLabelPainter
+		if series.Label.Show {
+			labelPainter = NewSeriesLabelPainter(SeriesLabelPainterParams{
+				P:           seriesPainter,
+				SeriesNames: seriesNames,
+				Label:       series.Label,
+				Theme:       opt.Theme,
+				Font:        opt.Font,
+			})
+			rendererList = append(rendererList, labelPainter)
+		}
+		zeroY := barMaxHeight - yRange.getHeight(0)
+
+		for j, item := range series.Data {
+			if j >= xRange.divideCount {
+				continue
+			}
+			x := divideValues[j] + margin
+			// 非法数值（空值、NaN、Inf）按缺值处理，不参与堆叠
+			if !isValidValue(item.Value) {
+				points[j] = Point{
+					X: x + barWidth>>1,
+					Y: zeroY,
+				}
+				continue
+			}
+			value := item.Value
+			key := stackKey{
+				axis:     series.AxisIndex,
+				category: j,
+			}
+			var top, bottom int
+			if value >= 0 {
+				base := positiveSums[key]
+				positiveSums[key] = base + value
+				top = barMaxHeight - yRange.getHeight(base+value)
+				bottom = barMaxHeight - yRange.getHeight(base)
+			} else {
+				base := negativeSums[key]
+				negativeSums[key] = base + value
+				top = barMaxHeight - yRange.getHeight(base)
+				bottom = barMaxHeight - yRange.getHeight(base+value)
+			}
+			// 限制在绘图区域内
+			if top < 0 {
+				top = 0
+			}
+			if bottom > barMaxHeight-1 {
+				bottom = barMaxHeight - 1
+			}
+
+			fillColor := seriesColor
+			if !item.Style.FillColor.IsZero() {
+				fillColor = item.Style.FillColor
+			}
+			if series.RoundRadius <= 0 {
+				seriesPainter.OverrideDrawingStyle(Style{
+					FillColor: fillColor,
+				}).Rect(chart.Box{
+					Top:    top,
+					Left:   x,
+					Right:  x + barWidth,
+					Bottom: bottom,
+				})
+			} else {
+				seriesPainter.OverrideDrawingStyle(Style{
+					FillColor: fillColor,
+				}).RoundedRect(chart.Box{
+					Top:    top,
+					Left:   x,
+					Right:  x + barWidth,
+					Bottom: bottom,
+				}, series.RoundRadius)
+			}
+			// mark point使用堆叠段远离零线的一端
+			pointY := top
+			if value < 0 {
+				pointY = bottom
+			}
+			points[j] = Point{
+				// 居中的位置
+				X: x + barWidth>>1,
+				Y: pointY,
+			}
+			// 如果label不需要展示，则返回
+			if labelPainter == nil {
+				continue
+			}
+			labelPainter.Add(LabelValue{
+				Index: index,
+				Value: value,
+				X:     x + barWidth>>1,
+				Y:     pointY,
+				// 旋转
+				Radians:   0,
+				FontColor: series.Label.Color,
+				Offset:    series.Label.Offset,
+				FontSize:  series.Label.FontSize,
+			})
+		}
+
+		markPointPainter.Add(markPointRenderOption{
+			FillColor: seriesColor,
+			Font:      opt.Font,
+			Series:    series,
+			Points:    points,
+		})
+		markLinePainter.Add(markLineRenderOption{
+			FillColor:   seriesColor,
+			FontColor:   opt.Theme.GetTextColor(),
+			StrokeColor: seriesColor,
+			Font:        opt.Font,
+			Series:      series,
+			Range:       yRange,
+		})
+	}
+	// 最大、最小的mark point
+	err := doRender(rendererList...)
+	if err != nil {
+		return BoxZero, err
+	}
+
+	return p.box, nil
+}
+
 func (b *barChart) Render() (Box, error) {
 	p := b.p
 	opt := b.opt
-	renderResult, err := defaultRender(p, defaultRenderOption{
+	// 先初始化，保证series的type已设置为默认值
+	opt.SeriesList.init()
+	seriesList := opt.SeriesList.Filter(ChartTypeLine)
+	renderOpt := defaultRenderOption{
 		Theme:        opt.Theme,
 		Padding:      opt.Padding,
 		SeriesList:   opt.SeriesList,
@@ -244,10 +447,13 @@ func (b *barChart) Render() (Box, error) {
 		YAxisOptions: opt.YAxisOptions,
 		TitleOption:  opt.Title,
 		LegendOption: opt.Legend,
-	})
+	}
+	if opt.Stack {
+		renderOpt.stackSeriesList = seriesList
+	}
+	renderResult, err := defaultRender(p, renderOpt)
 	if err != nil {
 		return BoxZero, err
 	}
-	seriesList := opt.SeriesList.Filter(ChartTypeLine)
 	return b.render(renderResult, seriesList)
 }

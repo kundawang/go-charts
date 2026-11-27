@@ -106,6 +106,9 @@ type defaultRenderOption struct {
 	backgroundIsFilled bool
 	// x y axis is reversed
 	axisReversed bool
+	// the series list stacked into one bar per category,
+	// the y axis range should cover the accumulated values
+	stackSeriesList SeriesList
 }
 
 type defaultRenderResult struct {
@@ -191,6 +194,16 @@ func defaultRender(p *Painter, opt defaultRenderOption) (*defaultRenderResult, e
 			divideCount = defaultAxisDivideCount
 		}
 		max, min := opt.SeriesList.GetMaxMin(index)
+		if len(opt.stackSeriesList) != 0 {
+			// 堆叠模式下，y轴范围需要覆盖同一分类正、负值分别累计后的结果
+			stackMax, stackMin := opt.stackSeriesList.GetStackMaxMin(index)
+			if stackMax > max {
+				max = stackMax
+			}
+			if stackMin < min {
+				min = stackMin
+			}
+		}
 		r := NewRange(AxisRangeOption{
 			Painter: p,
 			Min:     min,
@@ -349,6 +362,9 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 		// 前置已设置背景色
 		backgroundIsFilled: true,
 	}
+	if opt.Stack {
+		renderOpt.stackSeriesList = barSeriesList
+	}
 	if len(pieSeriesList) != 0 ||
 		len(radarSeriesList) != 0 ||
 		len(funnelSeriesList) != 0 {
@@ -380,6 +396,7 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 				XAxis:     opt.XAxis,
 				BarWidth:  opt.BarWidth,
 				BarMargin: opt.BarMargin,
+				Stack:     opt.Stack,
 			}).render(renderResult, barSeriesList)
 			return err
 		})

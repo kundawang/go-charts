@@ -164,6 +164,46 @@ func (sl SeriesList) Filter(chartType string) SeriesList {
 	return arr
 }
 
+// isValidValue checks whether the value can be rendered,
+// null value, NaN and Inf are treated as invalid (missing) values
+func isValidValue(v float64) bool {
+	return v != nullValue && !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
+// GetStackMaxMin get max and min value of series list in stacked mode,
+// the positive and negative values of the same category are accumulated separately,
+// invalid values (null value, NaN, Inf) are treated as missing and ignored
+func (sl SeriesList) GetStackMaxMin(axisIndex int) (float64, float64) {
+	// 每个分类的正、负累计值
+	positiveSums := map[int]float64{}
+	negativeSums := map[int]float64{}
+	// 保证零线始终在范围内
+	max := float64(0)
+	min := float64(0)
+	for _, series := range sl {
+		if series.AxisIndex != axisIndex {
+			continue
+		}
+		for index, item := range series.Data {
+			if !isValidValue(item.Value) {
+				continue
+			}
+			if item.Value >= 0 {
+				positiveSums[index] += item.Value
+				if positiveSums[index] > max {
+					max = positiveSums[index]
+				}
+			} else {
+				negativeSums[index] += item.Value
+				if negativeSums[index] < min {
+					min = negativeSums[index]
+				}
+			}
+		}
+	}
+	return max, min
+}
+
 // GetMaxMin get max and min value of series list
 func (sl SeriesList) GetMaxMin(axisIndex int) (float64, float64) {
 	min := math.MaxFloat64

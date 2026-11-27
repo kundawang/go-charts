@@ -22,6 +22,7 @@
 package charts
 
 import (
+	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -72,6 +73,79 @@ func TestSeriesLists(t *testing.T) {
 		MinValue:     1,
 		AverageValue: 1.5,
 	}, seriesList[0].Summary())
+}
+
+func TestGetStackMaxMin(t *testing.T) {
+	assert := assert.New(t)
+
+	// 同一分类的正、负值分别累计
+	seriesList := NewSeriesListDataFromValues([][]float64{
+		{3, -2},
+		{4, -5},
+	}, ChartTypeBar)
+	max, min := seriesList.GetStackMaxMin(0)
+	assert.Equal(float64(7), max)
+	assert.Equal(float64(-7), min)
+
+	// 缺值（分类数量不一致）不影响其它分类的累计
+	seriesList = NewSeriesListDataFromValues([][]float64{
+		{5, -3, 2},
+		{4, -2},
+	}, ChartTypeBar)
+	max, min = seriesList.GetStackMaxMin(0)
+	assert.Equal(float64(9), max)
+	assert.Equal(float64(-5), min)
+
+	// 非法数值（空值、NaN、Inf）按缺值处理
+	seriesList = NewSeriesListDataFromValues([][]float64{
+		{5, nullValue},
+		{math.NaN(), -2},
+		{math.Inf(1), -3},
+	}, ChartTypeBar)
+	max, min = seriesList.GetStackMaxMin(0)
+	assert.Equal(float64(5), max)
+	assert.Equal(float64(-5), min)
+
+	// 全部为正/负值时，零线仍在范围内
+	seriesList = NewSeriesListDataFromValues([][]float64{
+		{3, 4},
+		{4, 3},
+	}, ChartTypeBar)
+	max, min = seriesList.GetStackMaxMin(0)
+	assert.Equal(float64(7), max)
+	assert.Equal(float64(0), min)
+
+	// 只统计指定轴的系列
+	seriesList = NewSeriesListDataFromValues([][]float64{
+		{3, -2},
+		{4, -5},
+	}, ChartTypeBar)
+	seriesList[1].AxisIndex = 1
+	max, min = seriesList.GetStackMaxMin(0)
+	assert.Equal(float64(3), max)
+	assert.Equal(float64(-2), min)
+	max, min = seriesList.GetStackMaxMin(1)
+	assert.Equal(float64(4), max)
+	assert.Equal(float64(-5), min)
+
+	// 无有效数据时返回零值范围
+	seriesList = NewSeriesListDataFromValues([][]float64{
+		{nullValue},
+	}, ChartTypeBar)
+	max, min = seriesList.GetStackMaxMin(0)
+	assert.Equal(float64(0), max)
+	assert.Equal(float64(0), min)
+}
+
+func TestIsValidValue(t *testing.T) {
+	assert := assert.New(t)
+
+	assert.True(isValidValue(0))
+	assert.True(isValidValue(-1.5))
+	assert.False(isValidValue(nullValue))
+	assert.False(isValidValue(math.NaN()))
+	assert.False(isValidValue(math.Inf(1)))
+	assert.False(isValidValue(math.Inf(-1)))
 }
 
 func TestFormatter(t *testing.T) {

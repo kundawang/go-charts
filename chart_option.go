@@ -69,6 +69,9 @@ type ChartOption struct {
 	BarWidth int
 	// The margin of each bar
 	BarMargin int
+	// Stack the bar series of the same category into one bar,
+	// positive and negative values are accumulated separately
+	Stack bool
 	// The bar height of horizontal bar chart
 	BarHeight int
 	// Fill the area of line chart
@@ -199,6 +202,14 @@ func PaddingOptionFunc(padding Box) OptionFunc {
 func BoxOptionFunc(box Box) OptionFunc {
 	return func(opt *ChartOption) {
 		opt.Box = box
+	}
+}
+
+// StackBarOptionFunc set the bar chart to stacked mode,
+// the bar series of the same category are stacked into one bar
+func StackBarOptionFunc() OptionFunc {
+	return func(opt *ChartOption) {
+		opt.Stack = true
 	}
 }
 
