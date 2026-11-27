@@ -21,7 +21,7 @@ Screenshot of common charts, the left part is light theme, the right part is gra
 
 ## Chart Type
 
-These chart types are supported: `line`, `bar`, `horizontal bar`, `pie`, `radar` or `funnel` and `table`.
+These chart types are supported: `line`, `bar`, `horizontal bar`, `pie`, `radar`, `parallel` or `funnel` and `table`.
 
 ## Example
 
@@ -338,6 +338,89 @@ func main() {
 }
 ```
 
+### Parallel Chart
+
+A parallel coordinates chart draws one vertical axis for every dimension, so
+values with different units (for example the move, attack and defense of a
+character) are compared per dimension instead of being connected end to end as
+in a radar chart. Every record is drawn as one polyline across the axes, and
+the color of the polyline matches the legend.
+
+```go
+values := [][]float64{
+	{
+		80,
+		95,
+		20,
+		30,
+	},
+	{
+		60,
+		70,
+		80,
+		40,
+	},
+	{
+		40,
+		30,
+		95,
+		85,
+	},
+}
+p, err := charts.ParallelRender(
+	values,
+	charts.TitleTextOptionFunc("Character Attributes"),
+	charts.LegendLabelsOptionFunc([]string{
+		"Warrior",
+		"Mage",
+		"Guardian",
+	}),
+	charts.ParallelIndicatorOptionFunc([]string{
+		"Move",
+		"Attack",
+		"Defense",
+		"Magic",
+	}, []float64{
+		100,
+		100,
+		100,
+		100,
+	}),
+)
+```
+
+The indicator option accepts one value list (the maximum value of every
+dimension, the minimum defaults to 0) or two value lists (the minimum and the
+maximum):
+
+```go
+charts.ParallelIndicatorOptionFunc([]string{
+	"Move",
+	"Attack",
+	"Defense",
+	"Magic",
+}, []float64{
+	-10,
+	0,
+	0,
+	0,
+}, []float64{
+	100,
+	100,
+	100,
+	100,
+})
+```
+
+If no indicator is given, the range of every dimension is derived from the
+data. A missing value (the null value returned by `charts.GetNullValue()`,
+which can be changed by `charts.SetNullValue`) or a non-finite value breaks the
+line of that record, so the adjacent axes are never connected to the values of
+another record. A constant dimension places its values in the middle of the
+axis, values outside the range are clamped to the axis, a reversed range
+(`max < min`) flips the direction of the axis and a single dimension is drawn
+in the middle of the plot area.
+
 ### Funnel Chart
 
 ```go
@@ -510,9 +593,16 @@ The name with `[]` is new parameter, others are the same as `echarts`.
     - `radar.indicator.name` Indicator's name
     - `radar.indicator.max` The maximum value of indicator
     - `radar.indicator.min` The minimum value of indicator, default value is 0.
+- `parallel` Coordinate for parallel coordinates charts
+  - `parallel.parallelAxis` The axis (dimension) list of parallel chart
+    - `parallel.parallelAxis.name` The name of the axis
+    - `parallel.parallelAxis.max` The maximum value of the axis, it is derived from the data when not set
+    - `parallel.parallelAxis.min` The minimum value of the axis, it is derived from the data when not set
+  - `parallel.parallelAxisDefault.max` The default maximum value of the axes
+  - `parallel.parallelAxisDefault.min` The default minimum value of the axes
 - `series` The series for chart 
   - `series.name` Series name used for displaying in legend.
-  - `series.type` Series type: `line`, `bar`, `pie`, `radar` or `funnel`
+  - `series.type` Series type: `line`, `bar`, `pie`, `radar`, `parallel` or `funnel`
   - `series.radius` Radius of Pie chart:`50%`, default is `40%`
   - `series.yAxisIndex` Index of y axis to combine with, which is useful for multiple y axes in one chart
   - `series.label.show` Whether to show label

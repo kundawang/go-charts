@@ -321,6 +321,7 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	horizontalBarSeriesList := seriesList.Filter(ChartTypeHorizontalBar)
 	pieSeriesList := seriesList.Filter(ChartTypePie)
 	radarSeriesList := seriesList.Filter(ChartTypeRadar)
+	parallelSeriesList := seriesList.Filter(ChartTypeParallel)
 	funnelSeriesList := seriesList.Filter(ChartTypeFunnel)
 
 	if len(horizontalBarSeriesList) != 0 && len(horizontalBarSeriesList) != seriesCount {
@@ -331,6 +332,9 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	}
 	if len(radarSeriesList) != 0 && len(radarSeriesList) != seriesCount {
 		return nil, errors.New("Radar can not mix other charts")
+	}
+	if len(parallelSeriesList) != 0 && len(parallelSeriesList) != seriesCount {
+		return nil, errors.New("Parallel can not mix other charts")
 	}
 	if len(funnelSeriesList) != 0 && len(funnelSeriesList) != seriesCount {
 		return nil, errors.New("Funnel can not mix other charts")
@@ -351,6 +355,7 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	}
 	if len(pieSeriesList) != 0 ||
 		len(radarSeriesList) != 0 ||
+		len(parallelSeriesList) != 0 ||
 		len(funnelSeriesList) != 0 {
 		renderOpt.XAxis.Show = FalseFlag()
 		renderOpt.YAxisOptions = []YAxisOption{
@@ -433,6 +438,29 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 				// 相应值
 				RadarIndicators: opt.RadarIndicators,
 			}).render(renderResult, radarSeriesList)
+			return err
+		})
+	}
+
+	// parallel chart
+	if len(parallelSeriesList) != 0 {
+		handler.Add(func() error {
+			parallelIndicators := opt.ParallelIndicators
+			if len(parallelIndicators) == 0 {
+				parallelIndicators = opt.ParallelAxis
+			}
+			// The radar indicator can be reused as the parallel indicator so
+			// that the same value definition works for both chart types.
+			if len(parallelIndicators) == 0 {
+				parallelIndicators = opt.RadarIndicators
+			}
+			_, err := NewParallelChart(p, ParallelChartOption{
+				Theme:              opt.theme,
+				Font:               opt.font,
+				ParallelIndicators: parallelIndicators,
+				XAxis:              opt.XAxis,
+				DivideCount:        opt.ParallelDivideCount,
+			}).render(renderResult, parallelSeriesList)
 			return err
 		})
 	}

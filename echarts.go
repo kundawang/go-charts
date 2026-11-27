@@ -334,8 +334,9 @@ func (esList EChartsSeriesList) ToSeriesList() SeriesList {
 			}
 			continue
 		}
-		// 如果是radar或funnel
+		// 如果是radar、parallel或funnel
 		if item.Type == ChartTypeRadar ||
+			item.Type == ChartTypeParallel ||
 			item.Type == ChartTypeFunnel {
 			for _, dataItem := range item.Data {
 				seriesList = append(seriesList, Series{
@@ -417,8 +418,47 @@ type EChartsOption struct {
 	Radar  struct {
 		Indicator []RadarIndicator `json:"indicator"`
 	} `json:"radar"`
+	Parallel struct {
+		ParallelAxisDefault struct {
+			Min *float64 `json:"min"`
+			Max *float64 `json:"max"`
+		} `json:"parallelAxisDefault"`
+		ParallelAxis []struct {
+			Name string   `json:"name"`
+			Min  *float64 `json:"min"`
+			Max  *float64 `json:"max"`
+		} `json:"parallelAxis"`
+	} `json:"parallel"`
 	Series   EChartsSeriesList `json:"series"`
 	Children []EChartsOption   `json:"children"`
+}
+
+// toParallelIndicators converts the echart parallel axis definition to the
+// parallel indicator list. The axis default min/max are used when an axis does
+// not define its own value.
+func (eo *EChartsOption) toParallelIndicators() []ParallelIndicator {
+	axisList := eo.Parallel.ParallelAxis
+	if len(axisList) == 0 {
+		return nil
+	}
+	indicators := make([]ParallelIndicator, len(axisList))
+	for index, axis := range axisList {
+		indicator := ParallelIndicator{
+			Name: axis.Name,
+		}
+		if axis.Min != nil {
+			indicator.Min = *axis.Min
+		} else if eo.Parallel.ParallelAxisDefault.Min != nil {
+			indicator.Min = *eo.Parallel.ParallelAxisDefault.Min
+		}
+		if axis.Max != nil {
+			indicator.Max = *axis.Max
+		} else if eo.Parallel.ParallelAxisDefault.Max != nil {
+			indicator.Max = *eo.Parallel.ParallelAxisDefault.Max
+		}
+		indicators[index] = indicator
+	}
+	return indicators
 }
 
 func (eo *EChartsOption) ToOption() ChartOption {
@@ -453,12 +493,13 @@ func (eo *EChartsOption) ToOption() ChartOption {
 			Align:     eo.Legend.Align,
 			Orient:    eo.Legend.Orient,
 		},
-		RadarIndicators: eo.Radar.Indicator,
-		Width:           eo.Width,
-		Height:          eo.Height,
-		Padding:         eo.Padding.Box,
-		Box:             eo.Box,
-		SeriesList:      eo.Series.ToSeriesList(),
+		RadarIndicators:    eo.Radar.Indicator,
+		ParallelIndicators: eo.toParallelIndicators(),
+		Width:              eo.Width,
+		Height:             eo.Height,
+		Padding:            eo.Padding.Box,
+		Box:                eo.Box,
+		SeriesList:         eo.Series.ToSeriesList(),
 	}
 	isHorizontalChart := false
 	for _, item := range eo.XAxis.Data {

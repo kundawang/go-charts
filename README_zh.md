@@ -18,7 +18,7 @@
 
 ## 支持图表类型
 
-支持以下的图表类型：`line`, `bar`,  `horizontal bar`, `pie`, `radar`, `funnel` 以及 `table`
+支持以下的图表类型：`line`, `bar`,  `horizontal bar`, `pie`, `radar`, `parallel`, `funnel` 以及 `table`
 
 
 ## 示例
@@ -337,6 +337,76 @@ func main() {
 }
 ```
 
+### Parallel Chart
+
+平行坐标图（Parallel Chart）为每个维度绘制一条独立的竖轴，因此不同量纲的数值（例如角色的移动、攻击与防御）可以按维度分别比较，而不像雷达图那样把各轴首尾相连。每条记录按竖轴顺序连成一条折线，折线的颜色与图例一致。
+
+```go
+values := [][]float64{
+	{
+		80,
+		95,
+		20,
+		30,
+	},
+	{
+		60,
+		70,
+		80,
+		40,
+	},
+	{
+		40,
+		30,
+		95,
+		85,
+	},
+}
+p, err := charts.ParallelRender(
+	values,
+	charts.TitleTextOptionFunc("Character Attributes"),
+	charts.LegendLabelsOptionFunc([]string{
+		"Warrior",
+		"Mage",
+		"Guardian",
+	}),
+	charts.ParallelIndicatorOptionFunc([]string{
+		"Move",
+		"Attack",
+		"Defense",
+		"Magic",
+	}, []float64{
+		100,
+		100,
+		100,
+		100,
+	}),
+)
+```
+
+指标配置支持一个数值数组（表示每个维度的最大值，最小值默认为 0），也支持两个数值数组（分别表示最小值与最大值）：
+
+```go
+charts.ParallelIndicatorOptionFunc([]string{
+	"Move",
+	"Attack",
+	"Defense",
+	"Magic",
+}, []float64{
+	-10,
+	0,
+	0,
+	0,
+}, []float64{
+	100,
+	100,
+	100,
+	100,
+})
+```
+
+如果没有指定指标，则每个维度的范围根据数据自动计算。缺失值（即 `charts.GetNullValue()` 返回的空值，可通过 `charts.SetNullValue` 修改）或非有限值会断开该条记录在此处的连线，相邻的轴不会被错误地连接；常量维度将数值置于轴的中点，超出范围的值会被限制在轴的端点，反向范围（`max < min`）会翻转轴的数值方向，单维输入则绘制在绘图区域的中间。
+
 ### Funnel Chart
 
 ```go
@@ -535,9 +605,16 @@ func main() {
     - `radar.indicator.name` 指示器名称
     - `radar.indicator.max` 指示器的最大值，可选，建议设置
     - `radar.indicator.min` 指示器的最小值，可选，默认为 0
+- `parallel` 平行坐标图的坐标系
+  - `parallel.parallelAxis` 平行坐标图的轴（维度）列表
+    - `parallel.parallelAxis.name` 轴的名称
+    - `parallel.parallelAxis.max` 轴的最大值，未设置时由数据计算
+    - `parallel.parallelAxis.min` 轴的最小值，未设置时由数据计算
+  - `parallel.parallelAxisDefault.max` 轴的默认最大值
+  - `parallel.parallelAxisDefault.min` 轴的默认最小值
 - `series` 图表的数据项列表
   - `series.name` 图表的名称，与`legend.data`对应，两者只只设置其一
-  - `series.type` 图表的展示类型，暂支持`line`, `bar`, `pie`, `radar` 以及 `funnel`。需要注意只有`line`与`bar`可以混用
+  - `series.type` 图表的展示类型，暂支持`line`, `bar`, `pie`, `radar`, `parallel` 以及 `funnel`。需要注意只有`line`与`bar`可以混用
   - `series.radius` 饼图的半径值，如`50%`，默认为`40%`
   - `series.yAxisIndex` 该数据项使用的y轴，默认为0，对yAxis的配置对应
   - `series.label.show` 是否显示文本标签(默认为对应的值)

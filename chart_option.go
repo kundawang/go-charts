@@ -59,6 +59,12 @@ type ChartOption struct {
 	SeriesList SeriesList
 	// The radar indicator list
 	RadarIndicators []RadarIndicator
+	// The parallel indicator list
+	ParallelIndicators []ParallelIndicator
+	// The same as ParallelIndicators, which follows the eCharts naming
+	ParallelAxis []ParallelIndicator
+	// The divide count of every parallel axis, default value is 4
+	ParallelDivideCount int
 	// The background color of chart
 	BackgroundColor Color
 	// The flag for show symbol of line, set this to *false will hide symbol
@@ -226,6 +232,16 @@ func RadarIndicatorOptionFunc(names []string, values []float64) OptionFunc {
 	}
 }
 
+// ParallelIndicatorOptionFunc sets the parallel indicator of chart.
+//
+// With one value list the values are the maximum of every dimension, with two
+// value lists the first is the minimum and the second the maximum.
+func ParallelIndicatorOptionFunc(names []string, values ...[]float64) OptionFunc {
+	return func(opt *ChartOption) {
+		opt.ParallelIndicators = NewParallelIndicators(names, values...)
+	}
+}
+
 // BackgroundColorOptionFunc set background color of chart
 func BackgroundColorOptionFunc(color Color) OptionFunc {
 	return func(opt *ChartOption) {
@@ -343,6 +359,14 @@ func PieRender(values []float64, opts ...OptionFunc) (*Painter, error) {
 // RadarRender radar chart render
 func RadarRender(values [][]float64, opts ...OptionFunc) (*Painter, error) {
 	seriesList := NewSeriesListDataFromValues(values, ChartTypeRadar)
+	return Render(ChartOption{
+		SeriesList: seriesList,
+	}, opts...)
+}
+
+// ParallelRender parallel coordinates chart render
+func ParallelRender(values [][]float64, opts ...OptionFunc) (*Painter, error) {
+	seriesList := NewSeriesListDataFromValues(values, ChartTypeParallel)
 	return Render(ChartOption{
 		SeriesList: seriesList,
 	}, opts...)
