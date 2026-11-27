@@ -21,7 +21,7 @@ Screenshot of common charts, the left part is light theme, the right part is gra
 
 ## Chart Type
 
-These chart types are supported: `line`, `bar`, `horizontal bar`, `pie`, `radar` or `funnel` and `table`.
+These chart types are supported: `line`, `bar`, `horizontal bar`, `pie`, `radar`, `funnel`, `box plot` and `table`.
 
 ## Example
 
@@ -364,6 +364,46 @@ func main() {
 			"Visit",
 			"Inquiry",
 			"Order",
+		}),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	buf, err := p.Bytes()
+	if err != nil {
+		panic(err)
+	}
+	// snip...
+}
+```
+
+### Box Plot Chart
+
+Every row of the values is the raw sample list of one category, the box plot
+calculates the quartiles (Q1, median, Q3) and the whisker ends (the most
+extreme samples within 1.5 IQR), the samples outside of the whiskers are drawn
+as outlier dots.
+
+```go
+package main
+
+import (
+	"github.com/vicanso/go-charts/v2"
+)
+
+func main() {
+	// the raw frame time samples of every device
+	values := [][]float64{
+		{12.1, 12.4, 12.8, 13.0, 13.2, 13.3, 13.5, 13.8, 14.0, 14.2, 14.5, 15.1, 16.0, 18.2, 24.5},
+		{10.2, 10.5, 10.8, 11.0, 11.2, 11.4, 11.6, 11.8, 12.0, 12.2, 12.4, 12.9, 13.5, 40.2},
+	}
+	p, err := charts.BoxPlotRender(
+		values,
+		charts.TitleTextOptionFunc("Game Frame Time"),
+		charts.XAxisDataOptionFunc([]string{
+			"Device A",
+			"Device B",
 		}),
 	)
 	if err != nil {

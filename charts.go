@@ -106,6 +106,9 @@ type defaultRenderOption struct {
 	backgroundIsFilled bool
 	// x y axis is reversed
 	axisReversed bool
+	// custom function to get the max and min value of the axis,
+	// it is used by the charts whose marks do not use the raw values directly
+	getMaxMin func(axisIndex int) (float64, float64)
 }
 
 type defaultRenderResult struct {
@@ -191,6 +194,9 @@ func defaultRender(p *Painter, opt defaultRenderOption) (*defaultRenderResult, e
 			divideCount = defaultAxisDivideCount
 		}
 		max, min := opt.SeriesList.GetMaxMin(index)
+		if opt.getMaxMin != nil {
+			max, min = opt.getMaxMin(index)
+		}
 		r := NewRange(AxisRangeOption{
 			Painter: p,
 			Min:     min,
@@ -322,6 +328,7 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	pieSeriesList := seriesList.Filter(ChartTypePie)
 	radarSeriesList := seriesList.Filter(ChartTypeRadar)
 	funnelSeriesList := seriesList.Filter(ChartTypeFunnel)
+	boxPlotSeriesList := seriesList.Filter(ChartTypeBoxPlot)
 
 	if len(horizontalBarSeriesList) != 0 && len(horizontalBarSeriesList) != seriesCount {
 		return nil, errors.New("Horizontal bar can not mix other charts")
@@ -334,6 +341,9 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	}
 	if len(funnelSeriesList) != 0 && len(funnelSeriesList) != seriesCount {
 		return nil, errors.New("Funnel can not mix other charts")
+	}
+	if len(boxPlotSeriesList) != 0 && len(boxPlotSeriesList) != seriesCount {
+		return nil, errors.New("Box plot can not mix other charts")
 	}
 
 	axisReversed := len(horizontalBarSeriesList) != 0
@@ -362,6 +372,14 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	if len(horizontalBarSeriesList) != 0 {
 		renderOpt.YAxisOptions[0].DivideCount = len(renderOpt.YAxisOptions[0].Data)
 		renderOpt.YAxisOptions[0].Unit = 1
+	}
+	if len(boxPlotSeriesList) != 0 {
+		// 箱线图的x轴为分类，y轴范围由原始数值计算
+		renderOpt.XAxis, renderOpt.YAxisOptions = prepareBoxPlotAxis(
+			renderOpt.XAxis, renderOpt.YAxisOptions, boxPlotSeriesList)
+		renderOpt.getMaxMin = func(axisIndex int) (float64, float64) {
+			return getBoxPlotMaxMin(boxPlotSeriesList, axisIndex)
+		}
 	}
 
 	renderResult, err := defaultRender(p, renderOpt)
@@ -444,6 +462,20 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 				Theme: opt.theme,
 				Font:  opt.font,
 			}).render(renderResult, funnelSeriesList)
+			return err
+		})
+	}
+
+	// box plot chart
+	if len(boxPlotSeriesList) != 0 {
+		handler.Add(func() error {
+			_, err := NewBoxPlotChart(p, BoxPlotChartOption{
+				Theme:        opt.theme,
+				Font:         opt.font,
+				XAxis:        renderOpt.XAxis,
+				YAxisOptions: renderOpt.YAxisOptions,
+				BoxWidth:     opt.BoxWidth,
+			}).render(renderResult, boxPlotSeriesList)
 			return err
 		})
 	}

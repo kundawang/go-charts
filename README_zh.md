@@ -18,7 +18,7 @@
 
 ## 支持图表类型
 
-支持以下的图表类型：`line`, `bar`,  `horizontal bar`, `pie`, `radar`, `funnel` 以及 `table`
+支持以下的图表类型：`line`, `bar`,  `horizontal bar`, `pie`, `radar`, `funnel`, `box plot` 以及 `table`
 
 
 ## 示例
@@ -377,6 +377,43 @@ func main() {
 }
 ```
 
+### Box Plot Chart
+
+每一行为一个分类的原始数值，箱线图按线性插值计算四分位数（Q1、中位数、Q3），以`1.5 IQR`选取须端（须端为须范围内的最极端原始值），须端之外的数值以离群点单独绘制。
+
+```go
+package main
+
+import (
+	"github.com/vicanso/go-charts/v2"
+)
+
+func main() {
+	// 各设备的原始帧耗时采样值
+	values := [][]float64{
+		{12.1, 12.4, 12.8, 13.0, 13.2, 13.3, 13.5, 13.8, 14.0, 14.2, 14.5, 15.1, 16.0, 18.2, 24.5},
+		{10.2, 10.5, 10.8, 11.0, 11.2, 11.4, 11.6, 11.8, 12.0, 12.2, 12.4, 12.9, 13.5, 40.2},
+	}
+	p, err := charts.BoxPlotRender(
+		values,
+		charts.TitleTextOptionFunc("Game Frame Time"),
+		charts.XAxisDataOptionFunc([]string{
+			"Device A",
+			"Device B",
+		}),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	buf, err := p.Bytes()
+	if err != nil {
+		panic(err)
+	}
+	// snip...
+}
+```
+
 ### Table
 
 ```go
@@ -477,6 +514,7 @@ func main() {
 - `PieRender`: 饼图表，第一个参数为浮点数数组，对应各占比，支持不定长的OptionFunc参数，用于指定其它的属性
 - `RadarRender`: 雷达图，第一个参数为二维浮点数，对应雷达图中的各值，支持不定长的OptionFunc参数，用于指定其它的属性
 - `FunnelRender`: 漏斗图，第一个参数为浮点数数组，对应各占比，支持不定长的OptionFunc参数，用于指定其它的属性
+- `BoxPlotRender`: 箱线图，第一个参数为二维浮点数，每一行为一个分类的原始数值，支持不定长的OptionFunc参数，用于指定其它的属性
 - `PNGTypeOption`: 指定输出PNG
 - `FontFamilyOptionFunc`: 指定使用的字体
 - `ThemeOptionFunc`: 指定使用的主题类型

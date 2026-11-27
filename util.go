@@ -69,6 +69,12 @@ func ceilFloatToInt(value float64) int {
 	return i + 1
 }
 
+// roundFloatToDigits removes the float noise of a value, e.g. 2.8000000000000003
+// is rounded to 2.8
+func roundFloatToDigits(value float64) float64 {
+	return math.Round(value*1e10) / 1e10
+}
+
 func getDefaultInt(value, defaultValue int) int {
 	if value == 0 {
 		return defaultValue

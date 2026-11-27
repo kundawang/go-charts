@@ -45,6 +45,15 @@ func TestCeilFloatToInt(t *testing.T) {
 	assert.Equal(2, ceilFloatToInt(1.2))
 }
 
+func TestRoundFloatToDigits(t *testing.T) {
+	assert := assert.New(t)
+
+	assert.Equal(5.4, roundFloatToDigits(5.399999999999999))
+	assert.Equal(2.8, roundFloatToDigits(2.8000000000000003))
+	assert.Equal(-0.0, roundFloatToDigits(-0.0))
+	assert.Equal(1.0, roundFloatToDigits(1.00000000001))
+}
+
 func TestCommafWithDigits(t *testing.T) {
 	assert := assert.New(t)
 

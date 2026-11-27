@@ -113,7 +113,8 @@ func (r axisRange) Values() []string {
 		formatter = r.p.valueFormatter
 	}
 	for i := 0; i <= r.divideCount; i++ {
-		v := r.min + float64(i)*offset
+		// 去除浮点误差，避免出现 5.399999 之类的刻度
+		v := roundFloatToDigits(r.min + float64(i)*offset)
 		value := formatter(v)
 		values = append(values, value)
 	}

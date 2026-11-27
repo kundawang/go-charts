@@ -69,6 +69,8 @@ type ChartOption struct {
 	BarWidth int
 	// The bar height of horizontal bar chart
 	BarHeight int
+	// The box width of box plot chart
+	BoxWidth int
 	// Fill the area of line chart
 	FillArea bool
 	// background fill (alpha) opacity
@@ -183,6 +185,13 @@ func WidthOptionFunc(width int) OptionFunc {
 func HeightOptionFunc(height int) OptionFunc {
 	return func(opt *ChartOption) {
 		opt.Height = height
+	}
+}
+
+// BoxWidthOptionFunc set the box width of box plot chart
+func BoxWidthOptionFunc(width int) OptionFunc {
+	return func(opt *ChartOption) {
+		opt.BoxWidth = width
 	}
 }
 
@@ -353,6 +362,14 @@ func FunnelRender(values []float64, opts ...OptionFunc) (*Painter, error) {
 	seriesList := NewFunnelSeriesList(values)
 	return Render(ChartOption{
 		SeriesList: seriesList,
+	}, opts...)
+}
+
+// BoxPlotRender box plot chart render, every row of values contains the raw
+// samples of one category
+func BoxPlotRender(values [][]float64, opts ...OptionFunc) (*Painter, error) {
+	return Render(ChartOption{
+		SeriesList: NewBoxPlotSeriesList(values),
 	}, opts...)
 }
 
