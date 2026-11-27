@@ -253,6 +253,18 @@ func MarkPointOptionFunc(seriesIndex int, markPointTypes ...string) OptionFunc {
 	}
 }
 
+// ErrorBarOptionFunc enables the error bar for series of chart.
+// The lower and upper bounds of each data item are set by
+// SeriesData.LowerBound and SeriesData.UpperBound.
+func ErrorBarOptionFunc(seriesIndex int, capWidth ...int) OptionFunc {
+	return func(opt *ChartOption) {
+		if len(opt.SeriesList) <= seriesIndex {
+			return
+		}
+		opt.SeriesList[seriesIndex].ErrorBar = NewSeriesErrorBar(capWidth...)
+	}
+}
+
 func (o *ChartOption) fillDefault() {
 	t := NewTheme(o.Theme)
 	o.theme = t

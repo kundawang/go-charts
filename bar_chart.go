@@ -102,9 +102,13 @@ func (b *barChart) render(result *defaultRenderResult, seriesList SeriesList) (B
 
 	markPointPainter := NewMarkPointPainter(seriesPainter)
 	markLinePainter := NewMarkLinePainter(seriesPainter)
+	errorBarPainter := NewErrorBarPainter(seriesPainter)
 	rendererList := []Renderer{
 		markPointPainter,
 		markLinePainter,
+	}
+	if seriesList.hasErrorBar() {
+		rendererList = append(rendererList, errorBarPainter)
 	}
 	for index := range seriesList {
 		series := seriesList[index]
@@ -113,6 +117,8 @@ func (b *barChart) render(result *defaultRenderResult, seriesList SeriesList) (B
 
 		divideValues := xRange.AutoDivide()
 		points := make([]Point, len(series.Data))
+		errorBarItems := make([]errorBarItem, 0)
+		showErrorBar := series.ErrorBar.isShow(series.hasErrorBarBounds())
 		var labelPainter *SeriesLabelPainter
 		if series.Label.Show {
 			labelPainter = NewSeriesLabelPainter(SeriesLabelPainterParams{
@@ -173,6 +179,19 @@ func (b *barChart) render(result *defaultRenderResult, seriesList SeriesList) (B
 				X: x + barWidth>>1,
 				Y: top,
 			}
+			// The error bar is rendered at the center of the bar.
+			// A missing value or a missing bound returns false, so the
+			// error bar is not connected to the neighbor samples.
+			if showErrorBar {
+				lower, upper, ok := item.getErrorBarBounds()
+				if ok {
+					errorBarItems = append(errorBarItems, errorBarItem{
+						X:      x + barWidth>>1,
+						LowerY: yRange.getRestHeight(lower),
+						UpperY: yRange.getRestHeight(upper),
+					})
+				}
+			}
 			// 如果label不需要展示，则返回
 			if labelPainter == nil {
 				continue
@@ -210,6 +229,14 @@ func (b *barChart) render(result *defaultRenderResult, seriesList SeriesList) (B
 			Series:    series,
 			Points:    points,
 		})
+		if showErrorBar {
+			errorBarPainter.Add(errorBarRenderOption{
+				StrokeColor: series.ErrorBar.getColor(seriesColor),
+				StrokeWidth: series.ErrorBar.StrokeWidth,
+				CapWidth:    series.ErrorBar.CapWidth,
+				Items:       errorBarItems,
+			})
+		}
 		markLinePainter.Add(markLineRenderOption{
 			FillColor:   seriesColor,
 			FontColor:   opt.Theme.GetTextColor(),

@@ -76,6 +76,16 @@ func getDefaultInt(value, defaultValue int) int {
 	return value
 }
 
+func clampInt(value, min, max int) int {
+	if value < min {
+		return min
+	}
+	if value > max {
+		return max
+	}
+	return value
+}
+
 func autoDivide(max, size int) []int {
 	unit := float64(max) / float64(size)
 

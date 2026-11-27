@@ -99,9 +99,13 @@ func (l *lineChart) render(result *defaultRenderResult, seriesList SeriesList) (
 	}
 	markPointPainter := NewMarkPointPainter(seriesPainter)
 	markLinePainter := NewMarkLinePainter(seriesPainter)
+	errorBarPainter := NewErrorBarPainter(seriesPainter)
 	rendererList := []Renderer{
 		markPointPainter,
 		markLinePainter,
+	}
+	if seriesList.hasErrorBar() {
+		rendererList = append(rendererList, errorBarPainter)
 	}
 	strokeWidth := opt.StrokeWidth
 	if strokeWidth == 0 {
@@ -121,6 +125,7 @@ func (l *lineChart) render(result *defaultRenderResult, seriesList SeriesList) (
 
 		yRange := result.axisRanges[series.AxisIndex]
 		points := make([]Point, 0)
+		showErrorBar := series.ErrorBar.isShow(series.hasErrorBarBounds())
 		var labelPainter *SeriesLabelPainter
 		if series.Label.Show {
 			labelPainter = NewSeriesLabelPainter(SeriesLabelPainterParams{
@@ -132,6 +137,7 @@ func (l *lineChart) render(result *defaultRenderResult, seriesList SeriesList) (
 			})
 			rendererList = append(rendererList, labelPainter)
 		}
+		errorBarItems := make([]errorBarItem, 0)
 		for i, item := range series.Data {
 			h := yRange.getRestHeight(item.Value)
 			if item.Value == nullValue {
@@ -142,6 +148,20 @@ func (l *lineChart) render(result *defaultRenderResult, seriesList SeriesList) (
 				Y: h,
 			}
 			points = append(points, p)
+
+			// The error bar is rendered by the error bar painter.
+			// A missing value or a missing bound returns false, so the
+			// error bar is not connected to the neighbor samples.
+			if showErrorBar {
+				lower, upper, ok := item.getErrorBarBounds()
+				if ok {
+					errorBarItems = append(errorBarItems, errorBarItem{
+						X:      p.X,
+						LowerY: yRange.getRestHeight(lower),
+						UpperY: yRange.getRestHeight(upper),
+					})
+				}
+			}
 
 			// 如果label不需要展示，则返回
 			if labelPainter == nil {
@@ -199,6 +219,14 @@ func (l *lineChart) render(result *defaultRenderResult, seriesList SeriesList) (
 			Points:    points,
 			Series:    series,
 		})
+		if showErrorBar {
+			errorBarPainter.Add(errorBarRenderOption{
+				StrokeColor: series.ErrorBar.getColor(seriesColor),
+				StrokeWidth: series.ErrorBar.StrokeWidth,
+				CapWidth:    series.ErrorBar.CapWidth,
+				Items:       errorBarItems,
+			})
+		}
 		markLinePainter.Add(markLineRenderOption{
 			FillColor:   seriesColor,
 			FontColor:   opt.Theme.GetTextColor(),

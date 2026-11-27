@@ -34,6 +34,12 @@ type SeriesData struct {
 	Value float64
 	// The style of series data
 	Style Style
+	// The lower bound of the error bar. It is ignored if it is nil,
+	// non-finite or equal to the null value.
+	LowerBound *float64
+	// The upper bound of the error bar. It is ignored if it is nil,
+	// non-finite or equal to the null value.
+	UpperBound *float64
 }
 
 // NewSeriesListDataFromValues returns a series list
@@ -132,6 +138,8 @@ type Series struct {
 	MarkPoint SeriesMarkPoint
 	// Make line for series
 	MarkLine SeriesMarkLine
+	// The error bar of series, which is supported by line and bar chart
+	ErrorBar SeriesErrorBar
 	// Max value of series
 	Min *float64
 	// Min value of series
@@ -164,14 +172,27 @@ func (sl SeriesList) Filter(chartType string) SeriesList {
 	return arr
 }
 
+// hasErrorBar returns whether any series enables the error bar.
+func (sl SeriesList) hasErrorBar() bool {
+	for index := range sl {
+		series := &sl[index]
+		if series.ErrorBar.isShow(series.hasErrorBarBounds()) {
+			return true
+		}
+	}
+	return false
+}
+
 // GetMaxMin get max and min value of series list
 func (sl SeriesList) GetMaxMin(axisIndex int) (float64, float64) {
 	min := math.MaxFloat64
 	max := -math.MaxFloat64
-	for _, series := range sl {
+	for index := range sl {
+		series := &sl[index]
 		if series.AxisIndex != axisIndex {
 			continue
 		}
+		showErrorBar := series.ErrorBar.isShow(series.hasErrorBarBounds())
 		for _, item := range series.Data {
 			// 如果为空值，忽略
 			if item.Value == nullValue {
@@ -182,6 +203,19 @@ func (sl SeriesList) GetMaxMin(axisIndex int) (float64, float64) {
 			}
 			if item.Value < min {
 				min = item.Value
+			}
+			// The axis range must include the error bar bounds so that the
+			// whole interval is visible.
+			if showErrorBar {
+				lower, upper, ok := item.getErrorBarBounds()
+				if ok {
+					if lower < min {
+						min = lower
+					}
+					if upper > max {
+						max = upper
+					}
+				}
 			}
 		}
 	}

@@ -94,6 +94,13 @@ func NewRange(opt AxisRangeOption) axisRange {
 	if max > expectMax {
 		max = float64(ceilFloatToInt(expectMax))
 	}
+	// The doubled max is used to avoid a too large axis, but for negative
+	// data it may be smaller than the data max. The axis must still cover the
+	// original max (e.g. an error bar upper bound), so the max is expanded to
+	// the next unit boundary above it in that case.
+	if max < opt.Max {
+		max = min + float64(unit*ceilFloatToInt((opt.Max-min)/float64(unit)))
+	}
 	return axisRange{
 		p:           opt.Painter,
 		divideCount: divideCount,

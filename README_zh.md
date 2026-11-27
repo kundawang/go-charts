@@ -167,6 +167,71 @@ func main() {
 }
 ```
 
+### 误差棒
+
+折线图与柱状图均支持误差棒。每个数据项可设置可选的下界与上界，误差棒与其所属系列共用同一数值轴，颜色默认跟随系列，自动计算的 Y 轴范围会包含上下界。设置上下界即会显示误差棒，将 `Series.ErrorBar.Show` 设为 `false` 可保持原输出。
+
+```go
+package main
+
+import (
+	"github.com/vicanso/go-charts/v2"
+)
+
+func main() {
+	values := [][]float64{
+		{
+			120,
+			132,
+			101,
+			134,
+		},
+	}
+	seriesList := charts.NewSeriesListDataFromValues(values)
+	// 每个有效样本的下界与上界
+	bounds := [][2]float64{
+		{110, 130},
+		{128, 140},
+		{96, 106},
+		{130, 138},
+	}
+	for index, bound := range bounds {
+		seriesList[0].Data[index].LowerBound = charts.NewFloatPoint(bound[0])
+		seriesList[0].Data[index].UpperBound = charts.NewFloatPoint(bound[1])
+	}
+	p, err := charts.Render(
+		charts.ChartOption{
+			SeriesList: seriesList,
+			XAxis: charts.NewXAxisOption([]string{
+				"Mon",
+				"Tue",
+				"Wed",
+				"Thu",
+			}),
+		},
+		// 开启第一个系列的误差棒，端帽宽度可选
+		charts.ErrorBarOptionFunc(0, 8),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	buf, err := p.Bytes()
+	if err != nil {
+		panic(err)
+	}
+	// snip...
+}
+```
+
+各边界情况的处理方式固定：
+
+- 缺测值（`charts.GetNullValue()`）或缺失任一边界的样本会被单独跳过，不会把缺测点与相邻样本连成区间。
+- 倒置区间（`LowerBound > UpperBound`）会被规范化，较小的值绘制在下端。
+- 零宽区间（`LowerBound == UpperBound`）绘制为单个端帽。
+- 非有限值（`NaN` / `Inf`）的边界会被忽略。
+- 支持负值，自动 Y 轴范围包含下方边界。
+
 ### Horizontal Bar Chart
 
 ```go

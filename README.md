@@ -168,6 +168,75 @@ func main() {
 }
 ```
 
+### Error Bar
+
+The error bar is supported by the line and bar chart. Each data item provides
+an optional lower and upper bound, which are drawn on the same value axis as
+the series. Bounds enable the error bar automatically; set
+`Series.ErrorBar.Show` to `false` to keep the original output. The error bar
+reuses the color of its series, and the automatic Y range includes both bounds.
+
+```go
+package main
+
+import (
+	"github.com/vicanso/go-charts/v2"
+)
+
+func main() {
+	values := [][]float64{
+		{
+			120,
+			132,
+			101,
+			134,
+		},
+	}
+	seriesList := charts.NewSeriesListDataFromValues(values)
+	// The lower and upper bounds of each valid sample
+	bounds := [][2]float64{
+		{110, 130},
+		{128, 140},
+		{96, 106},
+		{130, 138},
+	}
+	for index, bound := range bounds {
+		seriesList[0].Data[index].LowerBound = charts.NewFloatPoint(bound[0])
+		seriesList[0].Data[index].UpperBound = charts.NewFloatPoint(bound[1])
+	}
+	p, err := charts.Render(
+		charts.ChartOption{
+			SeriesList: seriesList,
+			XAxis: charts.NewXAxisOption([]string{
+				"Mon",
+				"Tue",
+				"Wed",
+				"Thu",
+			}),
+		},
+		// enable the error bar of series 0, the cap width is optional
+		charts.ErrorBarOptionFunc(0, 8),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	buf, err := p.Bytes()
+	if err != nil {
+		panic(err)
+	}
+	// snip...
+}
+```
+
+The behavior of each edge case is fixed:
+
+- A missing value (`charts.GetNullValue()`) or a missing bound skips that item only, the error bars are never connected between samples.
+- Reversed bounds (`LowerBound > UpperBound`) are normalized, the smaller value is drawn at the lower end.
+- A zero width interval (`LowerBound == UpperBound`) is drawn as a single end cap.
+- Non-finite bounds (`NaN` / `Inf`) are ignored.
+- Negative values are supported, the automatic Y range includes the negative bounds.
+
 ### Horizontal Bar Chart
 
 ```go
