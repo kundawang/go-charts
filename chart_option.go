@@ -356,6 +356,14 @@ func FunnelRender(values []float64, opts ...OptionFunc) (*Painter, error) {
 	}, opts...)
 }
 
+// WaterfallRender waterfall chart render, the first value is the initial
+// value and the others are the ordered changes
+func WaterfallRender(initial float64, changes []float64, opts ...OptionFunc) (*Painter, error) {
+	return Render(ChartOption{
+		SeriesList: NewWaterfallSeriesList(initial, changes),
+	}, opts...)
+}
+
 // TableRender table chart render
 func TableRender(header []string, data [][]string, spanMaps ...map[int]int) (*Painter, error) {
 	opt := TableChartOption{

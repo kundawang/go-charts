@@ -106,6 +106,9 @@ type defaultRenderOption struct {
 	backgroundIsFilled bool
 	// x y axis is reversed
 	axisReversed bool
+	// custom function to get the max and min value of the axis,
+	// it is used by the waterfall chart to include every cumulative value
+	getMaxMin func(axisIndex int) (float64, float64)
 }
 
 type defaultRenderResult struct {
@@ -191,6 +194,9 @@ func defaultRender(p *Painter, opt defaultRenderOption) (*defaultRenderResult, e
 			divideCount = defaultAxisDivideCount
 		}
 		max, min := opt.SeriesList.GetMaxMin(index)
+		if opt.getMaxMin != nil {
+			max, min = opt.getMaxMin(index)
+		}
 		r := NewRange(AxisRangeOption{
 			Painter: p,
 			Min:     min,
@@ -322,6 +328,7 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	pieSeriesList := seriesList.Filter(ChartTypePie)
 	radarSeriesList := seriesList.Filter(ChartTypeRadar)
 	funnelSeriesList := seriesList.Filter(ChartTypeFunnel)
+	waterfallSeriesList := seriesList.Filter(ChartTypeWaterfall)
 
 	if len(horizontalBarSeriesList) != 0 && len(horizontalBarSeriesList) != seriesCount {
 		return nil, errors.New("Horizontal bar can not mix other charts")
@@ -334,6 +341,9 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	}
 	if len(funnelSeriesList) != 0 && len(funnelSeriesList) != seriesCount {
 		return nil, errors.New("Funnel can not mix other charts")
+	}
+	if len(waterfallSeriesList) != 0 && len(waterfallSeriesList) != seriesCount {
+		return nil, errors.New("Waterfall can not mix other charts")
 	}
 
 	axisReversed := len(horizontalBarSeriesList) != 0
@@ -362,6 +372,13 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	if len(horizontalBarSeriesList) != 0 {
 		renderOpt.YAxisOptions[0].DivideCount = len(renderOpt.YAxisOptions[0].Data)
 		renderOpt.YAxisOptions[0].Unit = 1
+	}
+	if len(waterfallSeriesList) != 0 {
+		// 补充合计柱对应的x轴label，并保证数值轴范围包含每个累计中间值
+		renderOpt.XAxis.Data = padWaterfallXAxisData(renderOpt.XAxis.Data, waterfallSeriesList, "")
+		renderOpt.getMaxMin = func(axisIndex int) (float64, float64) {
+			return getWaterfallMaxMin(waterfallSeriesList, axisIndex)
+		}
 	}
 
 	renderResult, err := defaultRender(p, renderOpt)
@@ -444,6 +461,19 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 				Theme: opt.theme,
 				Font:  opt.font,
 			}).render(renderResult, funnelSeriesList)
+			return err
+		})
+	}
+
+	// waterfall chart
+	if len(waterfallSeriesList) != 0 {
+		handler.Add(func() error {
+			_, err := NewWaterfallChart(p, WaterfallChartOption{
+				Theme:    opt.theme,
+				Font:     opt.font,
+				XAxis:    renderOpt.XAxis,
+				BarWidth: opt.BarWidth,
+			}).render(renderResult, waterfallSeriesList)
 			return err
 		})
 	}
