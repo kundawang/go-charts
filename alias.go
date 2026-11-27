@@ -46,6 +46,8 @@ const (
 	ChartTypeFunnel = "funnel"
 	// horizontal bar
 	ChartTypeHorizontalBar = "horizontalBar"
+	// ridge density chart
+	ChartTypeRidge = "ridge"
 )
 
 const (

@@ -73,6 +73,12 @@ type ChartOption struct {
 	FillArea bool
 	// background fill (alpha) opacity
 	Opacity uint8
+	// The bandwidth of the gaussian kernel of the ridge chart, 0 means auto
+	RidgeBandwidth float64
+	// The count of the sample points of every ridge curve
+	RidgeSampleCount int
+	// The overlap factor of the ridge curves
+	RidgeOverlap float64
 	// The child charts
 	Children []ChartOption
 	// The value formatter
@@ -226,6 +232,29 @@ func RadarIndicatorOptionFunc(names []string, values []float64) OptionFunc {
 	}
 }
 
+// RidgeBandwidthOptionFunc set the bandwidth of the gaussian kernel of the
+// ridge chart. A value lte 0 means auto(Silverman's rule).
+func RidgeBandwidthOptionFunc(bandwidth float64) OptionFunc {
+	return func(opt *ChartOption) {
+		opt.RidgeBandwidth = bandwidth
+	}
+}
+
+// RidgeSampleCountOptionFunc set the count of the sample points of the ridge
+// curve.
+func RidgeSampleCountOptionFunc(count int) OptionFunc {
+	return func(opt *ChartOption) {
+		opt.RidgeSampleCount = count
+	}
+}
+
+// RidgeOverlapOptionFunc set the overlap factor of the ridge curves.
+func RidgeOverlapOptionFunc(overlap float64) OptionFunc {
+	return func(opt *ChartOption) {
+		opt.RidgeOverlap = overlap
+	}
+}
+
 // BackgroundColorOptionFunc set background color of chart
 func BackgroundColorOptionFunc(color Color) OptionFunc {
 	return func(opt *ChartOption) {
@@ -353,6 +382,14 @@ func FunnelRender(values []float64, opts ...OptionFunc) (*Painter, error) {
 	seriesList := NewFunnelSeriesList(values)
 	return Render(ChartOption{
 		SeriesList: seriesList,
+	}, opts...)
+}
+
+// RidgeRender ridge density chart render, every value slice is the raw finite
+// samples of one group.
+func RidgeRender(samples [][]float64, opts ...OptionFunc) (*Painter, error) {
+	return Render(ChartOption{
+		SeriesList: NewRidgeSeriesList(samples),
 	}, opts...)
 }
 

@@ -322,6 +322,7 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	pieSeriesList := seriesList.Filter(ChartTypePie)
 	radarSeriesList := seriesList.Filter(ChartTypeRadar)
 	funnelSeriesList := seriesList.Filter(ChartTypeFunnel)
+	ridgeSeriesList := seriesList.Filter(ChartTypeRidge)
 
 	if len(horizontalBarSeriesList) != 0 && len(horizontalBarSeriesList) != seriesCount {
 		return nil, errors.New("Horizontal bar can not mix other charts")
@@ -334,6 +335,9 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	}
 	if len(funnelSeriesList) != 0 && len(funnelSeriesList) != seriesCount {
 		return nil, errors.New("Funnel can not mix other charts")
+	}
+	if len(ridgeSeriesList) != 0 && len(ridgeSeriesList) != seriesCount {
+		return nil, errors.New("Ridge can not mix other charts")
 	}
 
 	axisReversed := len(horizontalBarSeriesList) != 0
@@ -353,6 +357,25 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 		len(radarSeriesList) != 0 ||
 		len(funnelSeriesList) != 0 {
 		renderOpt.XAxis.Show = FalseFlag()
+		renderOpt.YAxisOptions = []YAxisOption{
+			{
+				Show: FalseFlag(),
+			},
+		}
+	}
+	// The ridge chart shares one numeric x axis, the x axis labels are
+	// generated from the samples and the y axis(density) is hidden.
+	if len(ridgeSeriesList) != 0 {
+		samplesList := ridgeSamplesFromSeriesList(ridgeSeriesList)
+		bandwidth := GetRidgeBandwidth(samplesList, opt.RidgeBandwidth)
+		xMin, xMax := GetRidgeRange(samplesList, bandwidth)
+		xAxis := opt.XAxis
+		xAxis.Data = ridgeXAxisData(xMin, xMax, defaultAxisDivideCount, p.valueFormatter)
+		xAxis.BoundaryGap = FalseFlag()
+		if xAxis.Theme == nil {
+			xAxis.Theme = opt.theme
+		}
+		renderOpt.XAxis = xAxis
 		renderOpt.YAxisOptions = []YAxisOption{
 			{
 				Show: FalseFlag(),
@@ -444,6 +467,21 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 				Theme: opt.theme,
 				Font:  opt.font,
 			}).render(renderResult, funnelSeriesList)
+			return err
+		})
+	}
+
+	// ridge density chart
+	if len(ridgeSeriesList) != 0 {
+		handler.Add(func() error {
+			_, err := NewRidgeChart(p, RidgeChartOption{
+				Theme:       opt.theme,
+				Font:        opt.font,
+				XAxis:       renderOpt.XAxis,
+				Bandwidth:   opt.RidgeBandwidth,
+				SampleCount: opt.RidgeSampleCount,
+				Overlap:     opt.RidgeOverlap,
+			}).render(renderResult.seriesPainter, ridgeSeriesList)
 			return err
 		})
 	}

@@ -21,7 +21,7 @@ Screenshot of common charts, the left part is light theme, the right part is gra
 
 ## Chart Type
 
-These chart types are supported: `line`, `bar`, `horizontal bar`, `pie`, `radar` or `funnel` and `table`.
+These chart types are supported: `line`, `bar`, `horizontal bar`, `pie`, `radar`, `funnel`, `ridge` and `table`.
 
 ## Example
 
@@ -377,6 +377,63 @@ func main() {
 	// snip...
 }
 ```
+
+### Ridge Density Chart
+
+A ridge chart takes the raw finite samples of every group, builds a gaussian
+kernel density curve on a shared numeric x axis and draws the curves with the
+groups offset vertically. All the curves use one unified density scale, so the
+relative heights are comparable. Empty groups, repeated values, single values,
+negative values and an extremely small bandwidth are handled explicitly.
+
+```go
+package main
+
+import (
+	"github.com/vicanso/go-charts/v2"
+)
+
+func main() {
+	// The raw frame latency samples of three devices
+	samples := [][]float64{
+		{8, 9, 10, 11, 12, 30, 31, 32, 33, 34},
+		{10, 11, 12, 13, 14, 15, 16, 17, 22, 23},
+		{5, 6, 7, 8, 9, 18, 19, 20, 21, 40},
+	}
+	seriesList := charts.NewRidgeSeriesList(samples, "Device A", "Device B", "Device C")
+	p, err := charts.Render(
+		charts.ChartOption{
+			SeriesList: seriesList,
+			Legend: charts.NewLegendOption([]string{
+				"Device A",
+				"Device B",
+				"Device C",
+			}, charts.PositionCenter),
+		},
+		charts.TitleTextOptionFunc("Frame Latency Distribution"),
+		// The bandwidth of the gaussian kernel, 0 means auto
+		charts.RidgeBandwidthOptionFunc(1.5),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	buf, err := p.Bytes()
+	if err != nil {
+		panic(err)
+	}
+	// snip...
+}
+```
+
+The ridge helpers can also be used directly:
+
+- `charts.RidgeRender(samples, opts...)` renders the chart with the same option
+  functions as the other charts.
+- `charts.RidgeDensity(samples, bandwidth, x)` returns the gaussian kernel
+  density estimate at a value.
+- `charts.NewRidgeDensityCurves(samplesList, bandwidth, sampleCount)` returns
+  the fixed sampling grid and the density curve of every group.
 
 ### Table
 

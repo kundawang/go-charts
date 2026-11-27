@@ -18,7 +18,7 @@
 
 ## 支持图表类型
 
-支持以下的图表类型：`line`, `bar`,  `horizontal bar`, `pie`, `radar`, `funnel` 以及 `table`
+支持以下的图表类型：`line`, `bar`,  `horizontal bar`, `pie`, `radar`, `funnel`, `ridge` 以及 `table`
 
 
 ## 示例
@@ -376,6 +376,56 @@ func main() {
 	// snip...
 }
 ```
+
+### Ridge Density Chart（山脊密度图）
+
+山脊密度图按组输入原始有限样本，使用高斯核在同一数值轴上生成密度曲线，并将各组曲线按固定间距错位叠放。所有曲线共用统一的密度尺度，因此峰高可直接比较。空组、重复值、单值、负值以及极小带宽均有明确的处理方式。
+
+```go
+package main
+
+import (
+	"github.com/vicanso/go-charts/v2"
+)
+
+func main() {
+	// 三台设备的原始帧时延样本
+	samples := [][]float64{
+		{8, 9, 10, 11, 12, 30, 31, 32, 33, 34},
+		{10, 11, 12, 13, 14, 15, 16, 17, 22, 23},
+		{5, 6, 7, 8, 9, 18, 19, 20, 21, 40},
+	}
+	seriesList := charts.NewRidgeSeriesList(samples, "Device A", "Device B", "Device C")
+	p, err := charts.Render(
+		charts.ChartOption{
+			SeriesList: seriesList,
+			Legend: charts.NewLegendOption([]string{
+				"Device A",
+				"Device B",
+				"Device C",
+			}, charts.PositionCenter),
+		},
+		charts.TitleTextOptionFunc("Frame Latency Distribution"),
+		// 高斯核带宽，0 表示自动
+		charts.RidgeBandwidthOptionFunc(1.5),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	buf, err := p.Bytes()
+	if err != nil {
+		panic(err)
+	}
+	// snip...
+}
+```
+
+与山脊密度图相关的辅助函数：
+
+- `charts.RidgeRender(samples, opts...)`：使用与其它图表相同的参数配置入口渲染。
+- `charts.RidgeDensity(samples, bandwidth, x)`：返回指定位置的高斯核密度值。
+- `charts.NewRidgeDensityCurves(samplesList, bandwidth, sampleCount)`：返回固定采样网格以及每组样本的密度曲线。
 
 ### Table
 
