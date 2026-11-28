@@ -356,6 +356,15 @@ func FunnelRender(values []float64, opts ...OptionFunc) (*Painter, error) {
 	}, opts...)
 }
 
+// IntervalRender interval timeline chart render. Every interval provides its
+// track, start, end and label, the intervals of a track which overlap are
+// placed in different sub rows.
+func IntervalRender(intervals []Interval, opts ...OptionFunc) (*Painter, error) {
+	return Render(ChartOption{
+		SeriesList: NewIntervalSeriesList(intervals),
+	}, opts...)
+}
+
 // TableRender table chart render
 func TableRender(header []string, data [][]string, spanMaps ...map[int]int) (*Painter, error) {
 	opt := TableChartOption{

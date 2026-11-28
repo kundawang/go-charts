@@ -106,6 +106,12 @@ type defaultRenderOption struct {
 	backgroundIsFilled bool
 	// x y axis is reversed
 	axisReversed bool
+	// custom function to get the max and min value of the axis, it is used by
+	// the charts whose marks do not use the raw values directly
+	getMaxMin func(axisIndex int) (float64, float64)
+	// custom function to get the value range of the reversed x axis, it is
+	// used by the charts whose x axis is a continuous value axis
+	valueAxisRange func(size int) axisRange
 }
 
 type defaultRenderResult struct {
@@ -191,6 +197,9 @@ func defaultRender(p *Painter, opt defaultRenderOption) (*defaultRenderResult, e
 			divideCount = defaultAxisDivideCount
 		}
 		max, min := opt.SeriesList.GetMaxMin(index)
+		if opt.getMaxMin != nil {
+			max, min = opt.getMaxMin(index)
+		}
 		r := NewRange(AxisRangeOption{
 			Painter: p,
 			Min:     min,
@@ -216,7 +225,7 @@ func defaultRender(p *Painter, opt defaultRenderOption) (*defaultRenderResult, e
 		} else {
 			yAxisOption.isCategoryAxis = true
 			// 由于x轴为value部分，因此计算其label单独处理
-			opt.XAxis.Data = NewRange(AxisRangeOption{
+			xRange := NewRange(AxisRangeOption{
 				Painter: p,
 				Min:     min,
 				Max:     max,
@@ -224,7 +233,11 @@ func defaultRender(p *Painter, opt defaultRenderOption) (*defaultRenderResult, e
 				Size: rangeHeight,
 				// 分隔数量
 				DivideCount: defaultAxisDivideCount,
-			}).Values()
+			})
+			if opt.valueAxisRange != nil {
+				xRange = opt.valueAxisRange(rangeHeight)
+			}
+			opt.XAxis.Data = xRange.Values()
 			opt.XAxis.isValueAxis = true
 		}
 		reverseStringSlice(yAxisOption.Data)
@@ -311,6 +324,8 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 		p.SetBackground(p.Width(), p.Height(), opt.BackgroundColor)
 	}
 	seriesList := opt.SeriesList
+	// the series which provide intervals are the interval series by default
+	initIntervalSeriesType(seriesList)
 	seriesList.init()
 
 	seriesCount := len(seriesList)
@@ -322,6 +337,8 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	pieSeriesList := seriesList.Filter(ChartTypePie)
 	radarSeriesList := seriesList.Filter(ChartTypeRadar)
 	funnelSeriesList := seriesList.Filter(ChartTypeFunnel)
+	rawIntervalSeriesList := seriesList.Filter(ChartTypeInterval)
+	intervalSeriesList := filterIntervalSeries(rawIntervalSeriesList)
 
 	if len(horizontalBarSeriesList) != 0 && len(horizontalBarSeriesList) != seriesCount {
 		return nil, errors.New("Horizontal bar can not mix other charts")
@@ -335,8 +352,12 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	if len(funnelSeriesList) != 0 && len(funnelSeriesList) != seriesCount {
 		return nil, errors.New("Funnel can not mix other charts")
 	}
+	if len(rawIntervalSeriesList) != 0 && len(rawIntervalSeriesList) != seriesCount {
+		return nil, errors.New("Interval can not mix other charts")
+	}
 
-	axisReversed := len(horizontalBarSeriesList) != 0
+	axisReversed := len(horizontalBarSeriesList) != 0 ||
+		len(rawIntervalSeriesList) != 0
 	renderOpt := defaultRenderOption{
 		Theme:        opt.theme,
 		Padding:      opt.Padding,
@@ -362,6 +383,22 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	if len(horizontalBarSeriesList) != 0 {
 		renderOpt.YAxisOptions[0].DivideCount = len(renderOpt.YAxisOptions[0].Data)
 		renderOpt.YAxisOptions[0].Unit = 1
+	}
+	if len(intervalSeriesList) != 0 {
+		// 区间时间轴为连续数值x轴，轨道为y轴分类
+		intervals := intervalSeriesIntervals(intervalSeriesList)
+		divideCount := renderOpt.XAxis.SplitNumber
+		if divideCount <= 0 {
+			divideCount = defaultAxisDivideCount
+		}
+		renderOpt.YAxisOptions[0].Data = reverseStringSliceCopy(intervalSeriesNames(intervalSeriesList))
+		renderOpt.YAxisOptions[0].DivideCount = len(intervalSeriesList)
+		if renderOpt.YAxisOptions[0].DivideCount <= 0 {
+			renderOpt.YAxisOptions[0].DivideCount = 1
+		}
+		renderOpt.YAxisOptions[0].Unit = 1
+		renderOpt.getMaxMin = getIntervalMaxMin(intervals)
+		renderOpt.valueAxisRange = intervalValueAxisRange(p, intervals, divideCount)
 	}
 
 	renderResult, err := defaultRender(p, renderOpt)
@@ -393,6 +430,19 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 				BarHeight:    opt.BarHeight,
 				YAxisOptions: opt.YAxisOptions,
 			}).render(renderResult, horizontalBarSeriesList)
+			return err
+		})
+	}
+
+	// interval timeline chart
+	if len(intervalSeriesList) != 0 {
+		handler.Add(func() error {
+			_, err := NewIntervalChart(p, IntervalChartOption{
+				Theme:     opt.theme,
+				Font:      opt.font,
+				BarHeight: opt.BarHeight,
+				XAxis:     renderOpt.XAxis,
+			}).render(renderResult, intervalSeriesList)
 			return err
 		})
 	}

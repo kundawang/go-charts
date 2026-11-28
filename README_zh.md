@@ -18,7 +18,7 @@
 
 ## 支持图表类型
 
-支持以下的图表类型：`line`, `bar`,  `horizontal bar`, `pie`, `radar`, `funnel` 以及 `table`
+支持以下的图表类型：`line`, `bar`, `horizontal bar`, `interval timeline`, `pie`, `radar`, `funnel` 以及 `table`
 
 
 ## 示例
@@ -211,6 +211,46 @@ func main() {
 			"China",
 			"World",
 		}),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	buf, err := p.Bytes()
+	if err != nil {
+		panic(err)
+	}
+	// snip...
+}
+```
+
+### 区间时间轴图
+
+区间时间轴图在同一连续X轴上绘制各区间(任务、阶段、片段)。每段提供轨道、开始、结束
+以及标签。同一轨道的区间显示在同一分类带中，互相重叠的区间分到不同的子行，仅在端点
+相接的区间(一段的结束等于另一段的开始)可复用同一行。开始或结束为非有限数的区间会被
+忽略，反向区间(结束小于开始)按交换后的端点绘制。
+
+```go
+package main
+
+import (
+	"github.com/vicanso/go-charts/v2"
+)
+
+func main() {
+	p, err := charts.IntervalRender(
+		[]charts.Interval{
+			// 同轨重叠的区间分到不同的子行
+			{Track: "Texture", Start: 0, End: 4, Label: "diffuse"},
+			{Track: "Texture", Start: 2, End: 5, Label: "atlas"},
+			// 端点相接的区间复用同一行
+			{Track: "Texture", Start: 5, End: 7, Label: "mipmap"},
+			// 其它轨道显示在各自的分类带
+			{Track: "Audio", Start: 1, End: 6, Label: "bgm"},
+			{Track: "Pack", Start: 7, End: 10, Label: "bundle"},
+		},
+		charts.TitleTextOptionFunc("Game Asset Build"),
 	)
 	if err != nil {
 		panic(err)

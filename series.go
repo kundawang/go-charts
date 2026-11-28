@@ -130,6 +130,9 @@ type Series struct {
 	MarkPoint SeriesMarkPoint
 	// Make line for series
 	MarkLine SeriesMarkLine
+	// The intervals of the series, it is only used by the interval timeline
+	// chart and every series is a track
+	Intervals []Interval
 	// Max value of series
 	Min *float64
 	// Min value of series

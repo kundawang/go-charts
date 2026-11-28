@@ -21,7 +21,7 @@ Screenshot of common charts, the left part is light theme, the right part is gra
 
 ## Chart Type
 
-These chart types are supported: `line`, `bar`, `horizontal bar`, `pie`, `radar` or `funnel` and `table`.
+These chart types are supported: `line`, `bar`, `horizontal bar`, `interval timeline`, `pie`, `radar`, `funnel` and `table`.
 
 ## Example
 
@@ -212,6 +212,50 @@ func main() {
 			"China",
 			"World",
 		}),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	buf, err := p.Bytes()
+	if err != nil {
+		panic(err)
+	}
+	// snip...
+}
+```
+
+### Interval Timeline Chart
+
+The interval timeline chart draws the intervals(tasks, stages, segments) on one
+continuous x axis. Every interval provides its track, start, end and label.
+The intervals of the same track are displayed in the same band, the ones which
+overlap are placed in different sub rows, and the ones which only touch at the
+endpoint(one ends at the start of the other) reuse the same row. The intervals
+whose start or end is not a finite number are ignored, and a reversed interval
+(its end is less than its start) is drawn with the two values swapped.
+
+```go
+package main
+
+import (
+	"github.com/vicanso/go-charts/v2"
+)
+
+func main() {
+	p, err := charts.IntervalRender(
+		[]charts.Interval{
+			// The intervals of the same track which overlap are placed in
+			// different sub rows
+			{Track: "Texture", Start: 0, End: 4, Label: "diffuse"},
+			{Track: "Texture", Start: 2, End: 5, Label: "atlas"},
+			// The intervals which touch at the endpoint reuse the same row
+			{Track: "Texture", Start: 5, End: 7, Label: "mipmap"},
+			// Another track is displayed in its own band
+			{Track: "Audio", Start: 1, End: 6, Label: "bgm"},
+			{Track: "Pack", Start: 7, End: 10, Label: "bundle"},
+		},
+		charts.TitleTextOptionFunc("Game Asset Build"),
 	)
 	if err != nil {
 		panic(err)
