@@ -115,6 +115,10 @@ func (es *EChartsSeriesData) UnmarshalJSON(data []byte) error {
 		}
 		return nil
 	}
+	// scatter series data item, e.g. [x, y] or [x, y, size]
+	if data[0] == '[' {
+		return json.Unmarshal(data, &es.Value)
+	}
 	v := _EChartsSeriesData{}
 	err := json.Unmarshal(data, &v)
 	if err != nil {
@@ -351,6 +355,40 @@ func (esList EChartsSeriesList) ToSeriesList() SeriesList {
 					},
 				})
 			}
+			continue
+		}
+		// 如果是scatter，数据项为 [x, y] 或 [x, y, size]
+		if item.Type == ChartTypeScatter {
+			data := make([]SeriesData, 0, len(item.Data))
+			for _, dataItem := range item.Data {
+				values := dataItem.Value.values
+				if len(values) < 2 {
+					continue
+				}
+				seriesData := SeriesData{
+					XValue: values[0],
+					Value:  values[1],
+					Style:  dataItem.ItemStyle.ToStyle(),
+				}
+				if len(values) >= 3 {
+					seriesData.SymbolSize = values[2]
+				}
+				data = append(data, seriesData)
+			}
+			seriesList = append(seriesList, Series{
+				Type:      item.Type,
+				Data:      data,
+				AxisIndex: item.YAxisIndex,
+				Style:     item.ItemStyle.ToStyle(),
+				Label: SeriesLabel{
+					Color:    parseColor(item.Label.Color),
+					Show:     item.Label.Show,
+					Distance: item.Label.Distance,
+				},
+				Name:      item.Name,
+				MarkPoint: item.MarkPoint.ToSeriesMarkPoint(),
+				MarkLine:  item.MarkLine.ToSeriesMarkLine(),
+			})
 			continue
 		}
 		data := make([]SeriesData, len(item.Data))

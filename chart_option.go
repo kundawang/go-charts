@@ -75,6 +75,14 @@ type ChartOption struct {
 	FillArea bool
 	// background fill (alpha) opacity
 	Opacity uint8
+	// The default symbol diameter(px) of scatter chart, default value is 10
+	SymbolSize float64
+	// The min symbol diameter(px) used by the bubble size mapping,
+	// default value is the SymbolSize
+	MinSymbolSize float64
+	// The max symbol diameter(px) used by the bubble size mapping,
+	// default value is 40
+	MaxSymbolSize float64
 	// The child charts
 	Children []ChartOption
 	// The value formatter
@@ -255,6 +263,16 @@ func MarkPointOptionFunc(seriesIndex int, markPointTypes ...string) OptionFunc {
 	}
 }
 
+// ScatterSymbolSizeOptionFunc sets the default symbol diameter(px)
+// and the min/max diameter(px) used by the bubble size mapping of scatter chart
+func ScatterSymbolSizeOptionFunc(defaultSize, minSize, maxSize float64) OptionFunc {
+	return func(opt *ChartOption) {
+		opt.SymbolSize = defaultSize
+		opt.MinSymbolSize = minSize
+		opt.MaxSymbolSize = maxSize
+	}
+}
+
 func (o *ChartOption) fillDefault() {
 	t := NewTheme(o.Theme)
 	o.theme = t
@@ -355,6 +373,17 @@ func FunnelRender(values []float64, opts ...OptionFunc) (*Painter, error) {
 	seriesList := NewFunnelSeriesList(values)
 	return Render(ChartOption{
 		SeriesList: seriesList,
+	}, opts...)
+}
+
+// ScatterRender scatter/bubble chart render.
+// dataList is the point list of each series, names is an optional
+// series name list used by the legend.
+func ScatterRender(dataList [][]ScatterPoint, names []string, opts ...OptionFunc) (*Painter, error) {
+	seriesList := NewScatterSeriesList(dataList, names)
+	return Render(ChartOption{
+		SeriesList: seriesList,
+		Legend:     NewLegendOption(names),
 	}, opts...)
 }
 

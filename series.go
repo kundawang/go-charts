@@ -30,10 +30,53 @@ import (
 )
 
 type SeriesData struct {
-	// The value of series data
+	// The value of series data (y value for scatter chart)
 	Value float64
+	// The x value of series data, it is only used for scatter chart
+	XValue float64
+	// The symbol size (diameter in px) of series data,
+	// it is only used for scatter chart's bubble.
+	// A zero or negative value falls back to the default symbol size.
+	SymbolSize float64
 	// The style of series data
 	Style Style
+}
+
+// ScatterPoint is a single point of scatter chart.
+// X and Y are the continuous numeric coordinates.
+// Size is an optional, non-negative bubble size used for the value-to-diameter mapping;
+// a zero value means the point uses the default symbol size.
+type ScatterPoint struct {
+	X    float64
+	Y    float64
+	Size float64
+}
+
+// NewScatterSeriesList returns a scatter series list.
+// Each item of dataList is one series, names is an optional series name list
+// which is used by the legend.
+func NewScatterSeriesList(dataList [][]ScatterPoint, names ...[]string) SeriesList {
+	seriesList := make(SeriesList, len(dataList))
+	for index, points := range dataList {
+		data := make([]SeriesData, len(points))
+		for i, point := range points {
+			data[i] = SeriesData{
+				XValue:     point.X,
+				Value:      point.Y,
+				SymbolSize: point.Size,
+			}
+		}
+		name := ""
+		if len(names) != 0 && index < len(names[0]) {
+			name = names[0][index]
+		}
+		seriesList[index] = Series{
+			Type: ChartTypeScatter,
+			Data: data,
+			Name: name,
+		}
+	}
+	return seriesList
 }
 
 // NewSeriesListDataFromValues returns a series list
@@ -186,6 +229,76 @@ func (sl SeriesList) GetMaxMin(axisIndex int) (float64, float64) {
 		}
 	}
 	return max, min
+}
+
+// GetScatterMaxMin returns the max/min of y value and x value for scatter series.
+// Null value (GetNullValue) and non-finite data are ignored deterministically.
+func (sl SeriesList) GetScatterMaxMin(axisIndex int) (yMax, yMin, xMax, xMin float64) {
+	yMin = math.MaxFloat64
+	yMax = -math.MaxFloat64
+	xMin = math.MaxFloat64
+	xMax = -math.MaxFloat64
+	handle := func(item SeriesData, checkAxisIndex bool, series Series) {
+		if checkAxisIndex && series.AxisIndex != axisIndex {
+			return
+		}
+		if isFinite(item.XValue) {
+			if item.XValue > xMax {
+				xMax = item.XValue
+			}
+			if item.XValue < xMin {
+				xMin = item.XValue
+			}
+		}
+		if item.Value == nullValue || !isFinite(item.Value) {
+			return
+		}
+		if item.Value > yMax {
+			yMax = item.Value
+		}
+		if item.Value < yMin {
+			yMin = item.Value
+		}
+	}
+	for _, series := range sl {
+		for _, item := range series.Data {
+			handle(item, true, series)
+		}
+	}
+	return yMax, yMin, xMax, xMin
+}
+
+// GetScatterSizeExtent returns the max/min non-negative symbol size of scatter series.
+// Zero, negative and non-finite sizes are ignored when computing the extent.
+func (sl SeriesList) GetScatterSizeExtent() (maxSize, minSize float64) {
+	minSize = math.MaxFloat64
+	maxSize = -math.MaxFloat64
+	for _, series := range sl {
+		for _, item := range series.Data {
+			if item.SymbolSize <= 0 || !isFinite(item.SymbolSize) {
+				continue
+			}
+			if item.SymbolSize > maxSize {
+				maxSize = item.SymbolSize
+			}
+			if item.SymbolSize < minSize {
+				minSize = item.SymbolSize
+			}
+		}
+	}
+	return maxSize, minSize
+}
+
+// isScatterDataValid checks whether the scatter point has finite x and y
+// and its y is not a null value.
+func isScatterDataValid(item SeriesData) bool {
+	return isFinite(item.XValue) &&
+		isFinite(item.Value) &&
+		item.Value != nullValue
+}
+
+func isFinite(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
 }
 
 type PieSeriesOption struct {

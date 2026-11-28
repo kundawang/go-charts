@@ -106,12 +106,24 @@ type defaultRenderOption struct {
 	backgroundIsFilled bool
 	// x y axis is reversed
 	axisReversed bool
+	// both x and y axis are continuous value axes (scatter chart)
+	valueAxis bool
+	// The default symbol diameter(px), it is used for scatter chart
+	SymbolSize float64
+	// The min symbol diameter(px) of bubble mapping
+	MinSymbolSize float64
+	// The max symbol diameter(px) of bubble mapping
+	MaxSymbolSize float64
 }
 
 type defaultRenderResult struct {
 	axisRanges map[int]axisRange
 	// 图例区域
 	seriesPainter *Painter
+	// the value x axis range, it is only used for scatter chart
+	xAxisRange *axisRange
+	// the bubble size mapper, it is only used for scatter chart
+	symbolSizeMapper *symbolSizeMapper
 }
 
 func defaultRender(p *Painter, opt defaultRenderOption) (*defaultRenderResult, error) {
@@ -163,6 +175,17 @@ func defaultRender(p *Painter, opt defaultRenderOption) (*defaultRenderResult, e
 	result := defaultRenderResult{
 		axisRanges: make(map[int]axisRange),
 	}
+	// scatter chart shares one bubble size mapper across all series,
+	// it is created before the ranges so that the axis bounds can be
+	// expanded to contain every bubble's outer edge.
+	if opt.valueAxis {
+		result.symbolSizeMapper = newSymbolSizeMapper(
+			opt.SeriesList,
+			opt.SymbolSize,
+			opt.MinSymbolSize,
+			opt.MaxSymbolSize,
+		)
+	}
 
 	// 计算图表对应的轴有哪些
 	axisIndexList := make([]int, 0)
@@ -191,7 +214,7 @@ func defaultRender(p *Painter, opt defaultRenderOption) (*defaultRenderResult, e
 			divideCount = defaultAxisDivideCount
 		}
 		max, min := opt.SeriesList.GetMaxMin(index)
-		r := NewRange(AxisRangeOption{
+		rangeOpt := AxisRangeOption{
 			Painter: p,
 			Min:     min,
 			Max:     max,
@@ -199,14 +222,30 @@ func defaultRender(p *Painter, opt defaultRenderOption) (*defaultRenderResult, e
 			Size: rangeHeight,
 			// 分隔数量
 			DivideCount: divideCount,
-		})
-		if yAxisOption.Min != nil && *yAxisOption.Min <= min {
-			r.min = *yAxisOption.Min
 		}
-		if yAxisOption.Max != nil && *yAxisOption.Max >= max {
-			r.max = *yAxisOption.Max
+		var r axisRange
+		if opt.valueAxis {
+			// The axis bounds must contain every bubble's outer edge
+			yMax, yMin, _, _ := opt.SeriesList.GetScatterMaxMin(index)
+			radiusPx := result.symbolSizeMapper.maxDiameter() / 2
+			r = buildScatterRange(p, yMin, yMax, radiusPx, rangeHeight, divideCount)
+			if yAxisOption.Min != nil && *yAxisOption.Min <= yMin {
+				r.min = *yAxisOption.Min
+			}
+			if yAxisOption.Max != nil && *yAxisOption.Max >= yMax {
+				r.max = *yAxisOption.Max
+			}
+			result.axisRanges[index] = r
+		} else {
+			r = NewRange(rangeOpt)
+			if yAxisOption.Min != nil && *yAxisOption.Min <= min {
+				r.min = *yAxisOption.Min
+			}
+			if yAxisOption.Max != nil && *yAxisOption.Max >= max {
+				r.max = *yAxisOption.Max
+			}
+			result.axisRanges[index] = r
 		}
-		result.axisRanges[index] = r
 
 		if yAxisOption.Theme == nil {
 			yAxisOption.Theme = opt.Theme
@@ -248,6 +287,18 @@ func defaultRender(p *Painter, opt defaultRenderOption) (*defaultRenderResult, e
 		} else {
 			rangeWidthRight += yAxisBox.Width()
 		}
+	}
+
+	// scatter chart uses a continuous value x axis whose range must
+	// contain every bubble's outer edge
+	if opt.valueAxis {
+		_, _, xMax, xMin := opt.SeriesList.GetScatterMaxMin(0)
+		xAxisPainterWidth := p.Width() - rangeWidthLeft - rangeWidthRight
+		radiusPx := result.symbolSizeMapper.maxDiameter() / 2
+		xRange := buildScatterRange(p, xMin, xMax, radiusPx, xAxisPainterWidth, defaultAxisDivideCount)
+		result.xAxisRange = &xRange
+		opt.XAxis.Data = xRange.Values()
+		opt.XAxis.isValueAxis = true
 	}
 
 	if opt.XAxis.Theme == nil {
@@ -322,6 +373,7 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	pieSeriesList := seriesList.Filter(ChartTypePie)
 	radarSeriesList := seriesList.Filter(ChartTypeRadar)
 	funnelSeriesList := seriesList.Filter(ChartTypeFunnel)
+	scatterSeriesList := seriesList.Filter(ChartTypeScatter)
 
 	if len(horizontalBarSeriesList) != 0 && len(horizontalBarSeriesList) != seriesCount {
 		return nil, errors.New("Horizontal bar can not mix other charts")
@@ -335,6 +387,9 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	if len(funnelSeriesList) != 0 && len(funnelSeriesList) != seriesCount {
 		return nil, errors.New("Funnel can not mix other charts")
 	}
+	if len(scatterSeriesList) != 0 && len(scatterSeriesList) != seriesCount {
+		return nil, errors.New("Scatter can not mix other charts")
+	}
 
 	axisReversed := len(horizontalBarSeriesList) != 0
 	renderOpt := defaultRenderOption{
@@ -346,6 +401,11 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 		TitleOption:  opt.Title,
 		LegendOption: opt.Legend,
 		axisReversed: axisReversed,
+		// scatter chart renders both axes as value axes
+		valueAxis:     len(scatterSeriesList) != 0,
+		SymbolSize:    opt.SymbolSize,
+		MinSymbolSize: opt.MinSymbolSize,
+		MaxSymbolSize: opt.MaxSymbolSize,
 		// 前置已设置背景色
 		backgroundIsFilled: true,
 	}
@@ -362,6 +422,10 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 	if len(horizontalBarSeriesList) != 0 {
 		renderOpt.YAxisOptions[0].DivideCount = len(renderOpt.YAxisOptions[0].Data)
 		renderOpt.YAxisOptions[0].Unit = 1
+	}
+	// scatter uses a circle legend marker matching its point shape
+	if len(scatterSeriesList) != 0 && renderOpt.LegendOption.Icon == "" {
+		renderOpt.LegendOption.Icon = IconCircle
 	}
 
 	renderResult, err := defaultRender(p, renderOpt)
@@ -422,6 +486,20 @@ func Render(opt ChartOption, opts ...OptionFunc) (*Painter, error) {
 				FillArea:    opt.FillArea,
 				Opacity:     opt.Opacity,
 			}).render(renderResult, lineSeriesList)
+			return err
+		})
+	}
+
+	// scatter chart
+	if len(scatterSeriesList) != 0 {
+		handler.Add(func() error {
+			_, err := NewScatterChart(p, ScatterChartOption{
+				Theme:         opt.theme,
+				Font:          opt.font,
+				SymbolSize:    opt.SymbolSize,
+				MinSymbolSize: opt.MinSymbolSize,
+				MaxSymbolSize: opt.MaxSymbolSize,
+			}).render(renderResult, scatterSeriesList)
 			return err
 		})
 	}

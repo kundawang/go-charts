@@ -46,6 +46,8 @@ const (
 	ChartTypeFunnel = "funnel"
 	// horizontal bar
 	ChartTypeHorizontalBar = "horizontalBar"
+	// scatter, also used for bubble chart
+	ChartTypeScatter = "scatter"
 )
 
 const (

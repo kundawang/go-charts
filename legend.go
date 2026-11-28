@@ -34,6 +34,7 @@ type legendPainter struct {
 
 const IconRect = "rect"
 const IconLineDot = "lineDot"
+const IconCircle = "circle"
 
 type LegendOption struct {
 	// The theme
@@ -198,6 +199,12 @@ func (l *legendPainter) Render() (Box, error) {
 				Right:  left + legendWidth,
 				Bottom: top + 1,
 			})
+		} else if opt.Icon == IconCircle {
+			// The legend marker uses the same diameter as the default
+			// scatter symbol, keeping the size rule consistent.
+			radius := defaultScatterSymbolSize / 2
+			p.Circle(radius, left+legendWidth>>1, top-legendHeight/2+2)
+			p.FillStroke()
 		} else {
 			p.LegendLineDot(Box{
 				Top:    top + 1,

@@ -21,7 +21,7 @@ Screenshot of common charts, the left part is light theme, the right part is gra
 
 ## Chart Type
 
-These chart types are supported: `line`, `bar`, `horizontal bar`, `pie`, `radar` or `funnel` and `table`.
+These chart types are supported: `line`, `bar`, `horizontal bar`, `pie`, `radar`, `funnel`, `scatter`(bubble) and `table`.
 
 ## Example
 
@@ -378,6 +378,51 @@ func main() {
 }
 ```
 
+### Scatter Chart
+
+`ScatterPoint` uses continuous numeric `X`/`Y`, points are positioned by both value axes and are never connected with lines. The optional non-negative `Size` turns it into a bubble chart: the size value is mapped to the symbol diameter linearly, the mapping is shared by all series and stays consistent with the legend. Points with a zero/negative/non-finite size, null value or non-finite coordinate are handled deterministically (they fall back to the default symbol size or are skipped), and the auto range always contains every bubble's outer edge.
+
+```go
+package main
+
+import (
+	"github.com/vicanso/go-charts/v2"
+)
+
+func main() {
+	p, err := charts.ScatterRender(
+		[][]charts.ScatterPoint{
+			{
+				{X: 1, Y: 0.92, Size: 10},
+				{X: 1, Y: 0.95, Size: 12},
+				{X: 5, Y: 0.78, Size: 30},
+				{X: 10, Y: 0.52, Size: 60},
+			},
+			{
+				{X: 2, Y: 0.9},
+				{X: 4, Y: 0.8},
+			},
+		},
+		[]string{
+			"boss",
+			"minion",
+		},
+		charts.TitleTextOptionFunc("Enemy Speed vs Hit Rate"),
+		// default diameter 10px, bubble diameter mapped to 10px ~ 50px
+		charts.ScatterSymbolSizeOptionFunc(10, 10, 50),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	buf, err := p.Bytes()
+	if err != nil {
+		panic(err)
+	}
+	// snip...
+}
+```
+
 ### Table
 
 ```go
@@ -512,7 +557,7 @@ The name with `[]` is new parameter, others are the same as `echarts`.
     - `radar.indicator.min` The minimum value of indicator, default value is 0.
 - `series` The series for chart 
   - `series.name` Series name used for displaying in legend.
-  - `series.type` Series type: `line`, `bar`, `pie`, `radar` or `funnel`
+  - `series.type` Series type: `line`, `bar`, `pie`, `radar`, `funnel` or `scatter`. Note that only `line` and `bar` can be mixed; the data item of `scatter` is `[x, y]` or `[x, y, size]`
   - `series.radius` Radius of Pie chart:`50%`, default is `40%`
   - `series.yAxisIndex` Index of y axis to combine with, which is useful for multiple y axes in one chart
   - `series.label.show` Whether to show label

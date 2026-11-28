@@ -18,7 +18,7 @@
 
 ## 支持图表类型
 
-支持以下的图表类型：`line`, `bar`,  `horizontal bar`, `pie`, `radar`, `funnel` 以及 `table`
+支持以下的图表类型：`line`, `bar`,  `horizontal bar`, `pie`, `radar`, `funnel`, `scatter`(气泡图) 以及 `table`
 
 
 ## 示例
@@ -377,6 +377,51 @@ func main() {
 }
 ```
 
+### Scatter Chart
+
+`ScatterPoint` 使用连续数值的 `X`/`Y`，点按两个数值轴定位且不会连线。可选的非负 `Size` 会将其变为气泡图：大小值线性映射为符号直径，该映射对所有系列共享并与图例保持一致。零/负数/非有限的大小、空值与非有限坐标均有确定处理（回退为默认符号大小或直接跳过），自动范围始终包含全部气泡的外缘。
+
+```go
+package main
+
+import (
+	"github.com/vicanso/go-charts/v2"
+)
+
+func main() {
+	p, err := charts.ScatterRender(
+		[][]charts.ScatterPoint{
+			{
+				{X: 1, Y: 0.92, Size: 10},
+				{X: 1, Y: 0.95, Size: 12},
+				{X: 5, Y: 0.78, Size: 30},
+				{X: 10, Y: 0.52, Size: 60},
+			},
+			{
+				{X: 2, Y: 0.9},
+				{X: 4, Y: 0.8},
+			},
+		},
+		[]string{
+			"boss",
+			"minion",
+		},
+		charts.TitleTextOptionFunc("敌人速度与命中率"),
+		// 默认直径 10px，气泡直径映射到 10px ~ 50px
+		charts.ScatterSymbolSizeOptionFunc(10, 10, 50),
+	)
+	if err != nil {
+		panic(err)
+	}
+
+	buf, err := p.Bytes()
+	if err != nil {
+		panic(err)
+	}
+	// snip...
+}
+```
+
 ### Table
 
 ```go
@@ -537,7 +582,7 @@ func main() {
     - `radar.indicator.min` 指示器的最小值，可选，默认为 0
 - `series` 图表的数据项列表
   - `series.name` 图表的名称，与`legend.data`对应，两者只只设置其一
-  - `series.type` 图表的展示类型，暂支持`line`, `bar`, `pie`, `radar` 以及 `funnel`。需要注意只有`line`与`bar`可以混用
+  - `series.type` 图表的展示类型，暂支持`line`, `bar`, `pie`, `radar`、`funnel` 以及 `scatter`。需要注意只有`line`与`bar`可以混用；`scatter` 的数据项为 `[x, y]` 或 `[x, y, size]`
   - `series.radius` 饼图的半径值，如`50%`，默认为`40%`
   - `series.yAxisIndex` 该数据项使用的y轴，默认为0，对yAxis的配置对应
   - `series.label.show` 是否显示文本标签(默认为对应的值)
